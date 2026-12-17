@@ -14,7 +14,7 @@ Enable these features deliberately. Install the required CRDs, select the matchi
 | Scope | Helm value | Default | Controls |
 | --- | --- | --- | --- |
 | Chart runtime mode | `featureMode` | `standard` | Renders standard or experimental Nantian Gateway runtime integration points. |
-| Gateway API CRD rendering | `gatewayAPI.installCRDs` | `false` | Controls whether the chart renders official Gateway API CRDs. |
+| Gateway API CRD rendering | `gatewayAPI.installCRDs` | `true` | Controls whether the chart renders official Gateway API CRDs. |
 | Gateway API CRD channel | `gatewayAPI.channel` | `standard` | Selects the official `standard` or `experimental` CRD bundle when CRD rendering is enabled. |
 | Control plane AI Gateway | `controlplane.config.features.enableAiGateway` | `false` | Enables `AIService` support when `featureMode: experimental` is also set. |
 

@@ -123,7 +123,7 @@ function writeLlmsTxt(distDir, sidebarSections) {
   }
 
   llms +=
-    "Current Helm chart facts: the Helm chart is published at https://chart.nantian.dev, lives in helm-charts/charts/nantian-gw, defaults to featureMode: standard, does not render Gateway API CRDs unless gatewayAPI.installCRDs=true, uses the latest tag for controlplane, dataplane, and dashboard images by default, and production values should pin immutable release tags or digests.\n";
+    "Current Helm chart facts: the Helm chart is published at https://chart.nantian.dev, lives in helm-charts/charts/nantian-gw, defaults to featureMode: standard, installs the standard Gateway API CRDs by default via gatewayAPI.installCRDs=true, defaults to the v2026.08.0-alpha.1 tag for controlplane, dataplane, and dashboard images, and production values should pin immutable release tags or digests.\n";
 
   writeFileSync(join(distDir, "llms.txt"), llms);
   console.log(`Generated ${join(distDir, "llms.txt")} (${llms.length} bytes)`);

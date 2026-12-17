@@ -243,8 +243,16 @@ test("chart-facing docs use the current Helm repository and chart location", () 
 
 test("default-install docs describe current default image tag semantics", () => {
   const docs = readMany(defaultInstallDocPaths);
+  const currentDocs = readMany([
+    "src/content/docs/installation/index.mdx",
+    "src/content/docs/zh/installation/index.mdx",
+    "src/content/docs/installation/helm.mdx",
+    "src/content/docs/zh/installation/helm.mdx",
+  ]);
 
-  assert.match(docs, /tag:\s*"latest"/);
+  assert.match(currentDocs, /tag:\s*"v2026\.08\.0-alpha\.1"/);
+  assert.doesNotMatch(currentDocs, /tag:\s*"latest"/);
+  assert.doesNotMatch(currentDocs, /v2026\.06\.0/);
   assert.doesNotMatch(docs, /tag:\s*"sha-b3b9649"/);
   assert.doesNotMatch(docs, /tag:\s*""/);
   assert.doesNotMatch(docs, /\.Chart\.AppVersion/);
@@ -256,7 +264,9 @@ test("LLM reference files describe current Helm image defaults", () => {
   const llmsFullTxt = readArtifact("dist/llms-full.txt");
   const docs = `\n--- llms.txt ---\n${llmsTxt}\n--- llms-full.txt ---\n${llmsFullTxt}`;
 
-  assert.match(docs, /uses the latest tag/i);
+  assert.match(docs, /v2026\.08\.0-alpha\.1/);
+  assert.match(docs, /gatewayAPI\.installCRDs=true/);
+  assert.doesNotMatch(docs, /uses the latest tag/i);
   assert.doesNotMatch(docs, /sha-b3b9649/);
   assert.doesNotMatch(docs, /\.Chart\.AppVersion/);
   assert.doesNotMatch(docs, /appVersion 0\.1\.0/);
@@ -325,6 +335,7 @@ test("chart-facing docs use current Helm values and rendered service names", () 
   const docs = readMany(chartDocPaths);
 
   assert.match(docs, /featureMode:\s*standard/);
+  assert.match(docs, /installCRDs:\s*true/);
   assert.match(docs, /installCRDs:\s*false/);
   assert.match(docs, /channel:\s*standard/);
   assert.match(docs, /serviceMonitor:\s*\n\s+enabled:\s*false/);

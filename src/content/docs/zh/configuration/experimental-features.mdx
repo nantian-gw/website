@@ -13,7 +13,7 @@ Nantian Gateway 提供一些默认关闭的实验功能。这些 API 可用于�
 | 范围 | Helm value | 默认值 | 作用 |
 | --- | --- | --- | --- |
 | Chart 运行时模式 | `featureMode` | `standard` | 渲染 standard 或 experimental 的 Nantian Gateway 运行时集成点。 |
-| Gateway API CRD 渲染 | `gatewayAPI.installCRDs` | `false` | 控制 Chart 是否渲染官方 Gateway API CRD。 |
+| Gateway API CRD 渲染 | `gatewayAPI.installCRDs` | `true` | 控制 Chart 是否渲染官方 Gateway API CRD。 |
 | Gateway API CRD 通道 | `gatewayAPI.channel` | `standard` | 启用 CRD 渲染时选择官方 `standard` 或 `experimental` bundle。 |
 | 控制面 AI Gateway | `controlplane.config.features.enableAiGateway` | `false` | 在同时设置 `featureMode: experimental` 时启用 `AIService` 支持。 |
 
