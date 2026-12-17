@@ -26,6 +26,12 @@ Gateway API 引用默认受 namespace 约束。某个 namespace 中的 route 需
 - 只授权应该被引用的 resource kind。
 - 应用上线和下线时同步审查 grant。
 
+## 安全策略
+
+实验性 `SecurityPolicy` 资源把认证（`JWT`、`OIDC`、`BasicAuth`）、外部授权、CORS、限流和 IP 允许/拒绝规则附加到本地 `Gateway`、`HTTPRoute`、`GRPCRoute` 和 `Service` 目标上。创建策略前需开启 `controlplane.config.features.enableExperimentalGateway` 并安装 `securitypolicies.gateway.nantian.dev` CRD。多个策略指向同一对象时，最旧的策略生效。
+
+字段和示例见 [SecurityPolicy](/zh/api-reference/crds/#securitypolicy)，所需 flag 见 [实验功能](/zh/configuration/experimental-features/)。
+
 ## 运行时可见性
 
 这套系统暴露多个运维入口：

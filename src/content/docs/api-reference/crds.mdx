@@ -1,6 +1,6 @@
 ---
 title: Custom And Experimental Resources
-description: "Reference for Nantian Gateway custom resource definitions: AIService, TokenPolicy, WasmPlugin, BackendLBPolicy, and RoutePolicy — schemas, fields, and examples."
+description: "Reference for Nantian Gateway custom resource definitions: AIService, TokenPolicy, WasmPlugin, BackendLBPolicy, RoutePolicy, and SecurityPolicy — schemas, fields, and examples."
 ---
 
 Nantian Gateway uses standard Gateway API resources for routing. It also understands experimental extension resources when the relevant feature flags and CRDs are installed.
@@ -18,6 +18,7 @@ The resources on this page are experimental. Their schemas and runtime behavior 
 | `WasmPlugin` | `gateway.nantian.dev/v1alpha1` | Namespaced | Load a Wasm module and bind it to target resources. |
 | `BackendLBPolicy` | `gateway.networking.k8s.io/v1alpha2` | Namespaced | Configure backend load-balancing strategy and session persistence. |
 | `RoutePolicy` | `gateway.nantian.dev/v1alpha1` | Namespaced | Configure per-route timeout, body limit, proxy buffering, and connection keepalive. |
+| `SecurityPolicy` | `gateway.nantian.dev/v1alpha1` | Namespaced | Attach authentication, authorization, CORS, rate limit, and IP allow/deny policies to local Gateway API targets. |
 
 Read [Experimental Features](/configuration/experimental-features/) before creating these resources.
 
@@ -236,6 +237,65 @@ spec:
       keepaliveTimeout: 75s
       upstreamKeepaliveIdle: 60s
 ```
+
+## SecurityPolicy
+
+`SecurityPolicy` attaches authentication, authorization, CORS, rate limiting, and IP allow/deny rules to local Gateway API target resources.
+
+SecurityPolicy requires the experimental Gateway feature flag (`controlplane.config.features.enableExperimentalGateway: true`, or `featureMode: experimental` with Helm) and the `securitypolicies.gateway.nantian.dev` CRD. Supported target kinds are `Gateway`, `HTTPRoute`, and `GRPCRoute` from `gateway.networking.k8s.io`, plus core `Service` (`group: ""`). `targetRefs` are local to the policy namespace. When multiple policies target the same object, the oldest policy wins by creation timestamp, then namespace/name.
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `spec.targetRefs` | Yes | List of `LocalPolicyTargetReference`; `group`, `kind`, and `name` are required. Supported kinds: `Gateway`, `HTTPRoute`, `GRPCRoute`, `Service`. |
+| `spec.authn.jwt.issuers[]` | No | JWT validation settings: `issuer`, `jwksUrl`, `audience`, `headerName`, `tokenPrefix`, `claimsToHeaders` (claim-to-header map), and `cacheTtlSecs`. Only the first issuer entry is translated. |
+| `spec.authn.oidc` | No | OIDC provider URLs, `clientId`, `clientSecretRef`, `callbackPath`, `scopes`, `redirectUrl`, and session signing key, cookie name, and TTL fields. |
+| `spec.authn.basicAuth` | No | `htpasswdRef`, `bcrypt`, and `realm`. |
+| `spec.authz.external` | No | External authorization: `protocol`, `backendRef` (`namespace`, `name`, `port`), `http` (`pathPrefix`, `headersToAdd`), `grpc` (`grpcService`), and `forwardBodyMaxSize`. |
+| `spec.cors` | No | `allowOrigins`, `allowMethods`, `allowHeaders`, `exposeHeaders`, `allowCredentials`, and `maxAge`. |
+| `spec.rateLimit[]` | No | Rules with `scope` (scope string interpreted by the runtime policy, for example `route`), `requestsPerSecond`, `burst`, `keyType`, `keyHeaderName`, and `onLimit` (for example `reject`). |
+| `spec.ip` | No | `allowCIDRs` and `denyCIDRs`. |
+
+Example:
+
+```yaml
+apiVersion: gateway.nantian.dev/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: api-protection
+  namespace: nantian-demo
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: api-route
+  authn:
+    jwt:
+      issuers:
+        - issuer: https://issuer.example.com
+          jwksUrl: https://issuer.example.com/.well-known/jwks.json
+          audience: api
+          headerName: Authorization
+          tokenPrefix: Bearer
+          claimsToHeaders:
+            sub: x-user-id
+          cacheTtlSecs: 300
+  cors:
+    allowOrigins:
+      - https://app.example.com
+    allowMethods:
+      - GET
+      - POST
+  rateLimit:
+    - scope: route
+      requestsPerSecond: 100
+      burst: 200
+      onLimit: reject
+  ip:
+    denyCIDRs:
+      - 10.0.0.0/8
+```
+
+The control plane sets an `Accepted=True` status condition when experimental Gateway mode is enabled. It does not report per-target resolution failures in status.
 
 ## Next Steps
 

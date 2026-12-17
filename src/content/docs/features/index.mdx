@@ -64,6 +64,8 @@ Nantian Gateway also ships experimental extension APIs. These are namespaced und
 | `TokenPolicy` | Token/request quotas | Limit route to 1000 requests per minute |
 | `WasmPlugin` | Sandboxed Wasm module | Add custom auth header to all requests on a Gateway |
 | `BackendLBPolicy` | Backend load balancing | Round-robin with session cookie persistence |
+| `RoutePolicy` | Per-route proxy and timeout defaults | Set request timeout and body limits for a route |
+| `SecurityPolicy` | Authentication, authorization, and traffic protection | Add JWT validation, CORS, rate limits, or IP CIDR rules to a route |
 
 :::caution[Experimental APIs]
 Install the required CRDs and enable the documented feature flags before creating experimental resources. Their schemas and runtime behavior can change between releases.
@@ -88,6 +90,7 @@ Features move from experimental to stable on independent timelines. Use this tab
 | WasmPlugin | **Experimental** | `gateway.nantian.dev/v1alpha1` | ⚠️ Development/Staging |
 | BackendLBPolicy | **Experimental** | `gateway.networking.k8s.io/v1alpha2` | ⚠️ Production evaluation |
 | RoutePolicy | **Experimental** | `gateway.nantian.dev/v1alpha1` | ⚠️ Production evaluation |
+| SecurityPolicy | **Experimental** | `gateway.nantian.dev/v1alpha1` | ⚠️ Production evaluation |
 
 Features marked ⚠️ "Production evaluation" are under active development. Their APIs may change between releases. Test thoroughly in staging before production deployment.
 

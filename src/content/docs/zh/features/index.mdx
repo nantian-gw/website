@@ -13,6 +13,7 @@ Nantian Gateway 把标准 Kubernetes Gateway API 路由能力，与 AI 流量、
 | AI 流量 | `AIService`, `TokenPolicy` | Nantian 实验 API | [AI 网关](/zh/features/ai-gateway/) |
 | 自定义代理逻辑 | `WasmPlugin` | Nantian 实验 API | [Wasm 插件](/zh/features/wasm-plugins/) |
 | 后端策略 | `BackendLBPolicy` | Gateway API 实验策略 | [流量治理](/zh/features/traffic-management/) |
+| 安全策略 | `SecurityPolicy` | Nantian 实验 API | [安全与可观测性](/zh/features/security-observability/) |
 | 安全和运维 | `BackendTLSPolicy`, `ReferenceGrant`, Admin API, metrics | 稳定、扩展和实验能力混合 | [安全与可观测性](/zh/features/security-observability/) |
 
 ## 稳定 Gateway API 能力
@@ -36,6 +37,7 @@ Nantian Gateway 也提供实验扩展 API：
 - `TokenPolicy` 把 token 和请求配额挂到本地 Gateway API 目标上。
 - `WasmPlugin` 加载沙箱化 Wasm 模块并绑定到目标资源。
 - `BackendLBPolicy` 选择后端负载均衡行为和可选 session persistence。
+- `SecurityPolicy` 为本地 Gateway API 目标附加认证、授权、CORS、限流和 IP 规则。
 
 :::caution[实验 API]
 创建实验资源前，先安装所需 CRD 并启用对应 feature flags。这些资源的 schema 和运行时行为可能在后续版本变化。

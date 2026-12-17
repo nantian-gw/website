@@ -27,6 +27,12 @@ Keep grants narrow:
 - Grant only the resource kind that should be referenced.
 - Review grants as part of application onboarding and offboarding.
 
+## Security Policies
+
+The experimental `SecurityPolicy` resource attaches authentication (`JWT`, `OIDC`, `BasicAuth`), external authorization, CORS, rate limiting, and IP allow/deny rules to local `Gateway`, `HTTPRoute`, `GRPCRoute`, and `Service` targets. Enable `controlplane.config.features.enableExperimentalGateway` and install the `securitypolicies.gateway.nantian.dev` CRD before creating policies. Overlapping policies targeting the same object resolve to the oldest policy.
+
+See [SecurityPolicy](/api-reference/crds/#securitypolicy) for fields and an example, and [Experimental Features](/configuration/experimental-features/) for the required flags.
+
 ## Runtime Visibility
 
 The stack exposes several operational surfaces:
