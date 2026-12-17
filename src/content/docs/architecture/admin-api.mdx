@@ -9,10 +9,34 @@ The server listens on the address configured by `adminAddr` (default `:18081`). 
 
 ## Security model
 
-The Admin API has two authentication levels:
+The Admin API assigns every route an auth level and supports two authentication modes, plus optional role-based access control (RBAC) and IP allowlisting.
 
-- **`none`**: No authentication required. Used for `/livez` and `/readyz` health probes.
-- **`bearer-when-configured`**: If a bearer token is configured (via `adminAuth.bearerToken` or `adminAuth.bearerTokenFile`), requests must include an `Authorization: Bearer <token>` header. If no token is configured, these endpoints are open.
+### Auth levels
+
+| Level | Behavior |
+| --- | --- |
+| `none` | No authentication required. Used for `/livez` and `/readyz` health probes, which always bypass auth. |
+| `bearer-when-configured` | Requires an `Authorization: Bearer <token>` header when authentication is configured. In `static` mode with no token configured, the endpoint runs in unauthenticated mode (see below). |
+| `bearer-always` | Always requires a valid bearer token, even when no auth is configured. Used by `GET /v1/auth/verify`. |
+
+### Auth modes
+
+`adminAuth.authMode` selects how bearer tokens are validated:
+
+- **`static`** (default): tokens are compared with `adminAuth.bearerToken` or `adminAuth.bearerTokenFile`. A separate read-only token can be configured with `adminAuth.readOnlyBearerToken` or `adminAuth.readOnlyBearerTokenFile`; it is accepted for `GET`/`HEAD` requests only (audit identity `static-read-only-token`), while write requests require the full token. If no token is configured at all, the server runs in unauthenticated mode: probes pass, other `GET`/`HEAD` requests are allowed as `anonymous`, and all other methods return `401 Unauthorized` with a `WWW-Authenticate: Bearer` header. Mutations are never open in this mode.
+- **`kubernetes`**: tokens are verified with the Kubernetes `TokenReview` API (optional `adminAuth.tokenReviewAudiences`). Authenticated callers can read. Write requests additionally require the caller's username or one of its groups to be listed in `adminAuth.allowedUsers` or `adminAuth.allowedGroups`; writes fail closed with `403 Forbidden` when neither list is configured.
+
+### RBAC and IP allowlisting
+
+When `adminAuth.rbac.roles` is configured, routes with a `Permission` requirement are additionally authorized against role definitions (`matchUsers` / `matchGroups`). The permissions are:
+
+- `read:*` — all `GET` endpoints
+- `write:resources` — `POST /v1/resources`, `PUT`/`DELETE /v1/resources/{kind}/{namespace}/{name}`
+- `write:chatbot` — `PUT /v1/chatbot/config`, `POST /v1/chatbot/chat`
+- `write:metrics` — `PUT /v1/metrics/config`, `POST /v1/metrics/query`, `POST /v1/metrics/query_range`
+- `admin:*` — grants every permission
+
+Denied requests return `403 Forbidden`. `adminAuth.allowFromCIDRs` optionally restricts non-probe requests to the configured client CIDRs (probes remain allowed).
 
 The bearer token is resolved at startup. If resolution fails, the control plane refuses to start. This ensures you don't accidentally run an unauthenticated admin API when you intended to secure it.
 
@@ -22,42 +46,123 @@ The Admin API provides full read access to your gateway configuration, including
 
 ## Endpoint reference
 
+Every endpoint below matches the surface contract in `gateway/docs/contracts/admin-api-surface.json` and the [API Reference](/api-reference/admin-api).
+
 ### Health probes
 
-#### `GET /livez`
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/livez` | `none` | — | Returns `200 OK` with `ok` if the server is running. Used by Kubernetes liveness probes. Response: `text/plain`. |
+| `GET` | `/readyz` | `none` | — | Returns `200 OK` with `ok` when ready, `503` otherwise. Response: `text/plain`. |
 
-Returns `200 OK` with `ok` if the server is running. Used by Kubernetes liveness probes.
+Readiness is determined by `readinessMode`:
 
-**Auth**: none
-**Response**: `text/plain`
+- `snapshot` (default): ready once at least one snapshot has been published
+- `current-snapshot-any`: ready once at least one data plane node has acknowledged the current snapshot
+- `current-snapshot-all`: ready once every connected data plane node has acknowledged the current snapshot
 
-```
-ok
-```
+### Authentication
 
-#### `GET /readyz`
-
-Returns `200 OK` with `ok` if the server is ready. Readiness is determined by the configured `readinessMode`:
-
-- `gate` (default): Ready when the startup gate is open (all components started)
-- `snapshot`: Ready when the startup gate is open and at least one snapshot has been published
-- `nodes`: Ready when the startup gate is open, at least one snapshot has been published, and at least one data plane node is connected
-
-**Auth**: none
-**Response**: `text/plain`
-
-```
-ok
-```
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/auth/verify` | `bearer-always` | — | Verifies the presented bearer token. Returns `{"authenticated":true,"readOnly":false,"subject":"..."}`, or `401` with `{"authenticated":false,"reason":"..."}`. |
 
 ### Snapshot and configuration
 
-#### `GET /v1/summary`
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/summary` | `bearer-when-configured` | `read:*` | High-level summary of the current gateway state. |
+| `GET` | `/v1/dashboard/capabilities` | `bearer-when-configured` | `read:*` | Feature flags exposed to the dashboard UI. |
+| `GET` | `/v1/snapshot-sync` | `bearer-when-configured` | `read:*` | Snapshot syncer state: last sync time, sync period, and drift information. |
+| `GET` | `/v1/snapshot` | `bearer-when-configured` | `read:*` | Full IR snapshot as JSON, including listeners, routes, backends, secrets, and policies. |
+| `GET` | `/v1/snapshot/health` | `bearer-when-configured` | `read:*` | Health status of the current snapshot. |
 
-Returns a high-level summary of the current gateway state.
+### Listeners and routes
 
-**Auth**: bearer-when-configured
-**Response**: `application/json`
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/listeners` | `bearer-when-configured` | `read:*` | Lists listeners. Supports `namespace` and `hostname` query parameters. |
+| `GET` | `/v1/listeners/{name}` | `bearer-when-configured` | `read:*` | Listener detail, including attached routes, TLS configuration, and backend references. |
+| `GET` | `/v1/routes` | `bearer-when-configured` | `read:*` | Lists HTTP, gRPC, TCP, UDP, and TLS routes. Supports `namespace`, `kind`, and `listener` query parameters. |
+| `GET` | `/v1/routes/{kind}/{namespace}/{name}` | `bearer-when-configured` | `read:*` | Route detail, including match rules, filters, backend references, and policies. |
+
+### Backends and nodes
+
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/backends` | `bearer-when-configured` | `read:*` | Lists backends. Supports the `namespace` query parameter. |
+| `GET` | `/v1/backends/{namespace}/{name}` | `bearer-when-configured` | `read:*` | Backend detail, including endpoints, health checks, and load balancing policy. |
+| `GET` | `/v1/nodes` | `bearer-when-configured` | `read:*` | Lists known data plane nodes with connection, version, and health status. |
+| `GET` | `/v1/nodes/{nodeId}` | `bearer-when-configured` | `read:*` | Node detail, including status history and configuration drift. |
+
+### Infrastructure, topology, and data planes
+
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/infrastructure` | `bearer-when-configured` | `read:*` | Infrastructure-level information (namespace, node details, resource counts). |
+| `GET` | `/v1/service-catalog` | `bearer-when-configured` | `read:*` | Service catalog listing. |
+| `GET` | `/v1/namespaces` | `bearer-when-configured` | `read:*` | List of known namespaces. |
+| `GET` | `/v1/resource-kinds` | `bearer-when-configured` | `read:*` | List of available resource types. |
+| `GET` | `/v1/topology` | `bearer-when-configured` | `read:*` | Topology view of gateways, routes, and backends. |
+| `GET` | `/v1/gateways` | `bearer-when-configured` | `read:*` | Lists gateways. |
+| `GET` | `/v1/dataplanes` | `bearer-when-configured` | `read:*` | Lists connected data plane instances. |
+| `GET` | `/v1/dataplanes/{nodeId}/summary` | `bearer-when-configured` | `read:*` | Proxies a summary request to a specific data plane instance. |
+
+### Resource management
+
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/resources` | `bearer-when-configured` | `read:*` | Lists managed resources. Supports `namespace`, `kind`, and `labels` query parameters. |
+| `POST` | `/v1/resources` | `bearer-when-configured` | `write:resources` | Creates or updates a managed resource. |
+| `GET` | `/v1/resources/{kind}/{namespace}/{name}` | `bearer-when-configured` | `read:*` | Gets a single managed resource. |
+| `PUT` | `/v1/resources/{kind}/{namespace}/{name}` | `bearer-when-configured` | `write:resources` | Updates a single managed resource. |
+| `DELETE` | `/v1/resources/{kind}/{namespace}/{name}` | `bearer-when-configured` | `write:resources` | Deletes a single managed resource. |
+
+### Metrics
+
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/metrics/config` | `bearer-when-configured` | `read:*` | Gets the metrics backend configuration. |
+| `PUT` | `/v1/metrics/config` | `bearer-when-configured` | `write:metrics` | Updates the metrics backend configuration. |
+| `POST` | `/v1/metrics/query` | `bearer-when-configured` | `write:metrics` | Executes an instant PromQL query. |
+| `POST` | `/v1/metrics/query_range` | `bearer-when-configured` | `write:metrics` | Executes a range PromQL query. |
+
+### Chatbot
+
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/chatbot/config` | `bearer-when-configured` | `read:*` | Gets the chatbot configuration. |
+| `PUT` | `/v1/chatbot/config` | `bearer-when-configured` | `write:chatbot` | Updates the chatbot configuration. |
+| `POST` | `/v1/chatbot/chat` | `bearer-when-configured` | `write:chatbot` | Streams an LLM chat completion as Server-Sent Events (`text/event-stream`). |
+
+#### Chatbot stream contract
+
+`POST /v1/chatbot/chat` accepts a JSON body with `prompt` (required) and an optional `history` array of `{"role","content"}` messages. On success it responds with `200 OK` and `Content-Type: text/event-stream` (`Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`). It is not a JSON response.
+
+The stream emits these SSE events:
+
+| Event | Data | Meaning |
+| --- | --- | --- |
+| (default `message` event) | Token text chunk | Incremental chat completion content |
+| `dry_run_status` | `{"success":true}` or `{"success":false,"error":"..."}` | Result of server-side dry-run validation for an extracted YAML manifest |
+| `manifests` | YAML manifest text | Extracted manifest associated with the validation result |
+| `correction_progress` | `{"attempt":1,"maxRetries":2}` | Progress of the automatic correction loop after a failed dry run |
+| `error` | Error message | Upstream LLM or streaming failure |
+| (default `message` event) | `[DONE]` | End of stream marker |
+
+Errors detected before streaming (for example a missing `prompt` or an unconfigured chatbot) return a plain-text error with a `4xx`/`5xx` status code.
+
+### AI gateway
+
+| Method | Path | Auth | Permission | Description |
+| --- | --- | --- | --- | --- |
+| `GET` | `/v1/ai/overview` | `bearer-when-configured` | `read:*` | AI Gateway overview. |
+| `GET` | `/v1/ai/services` | `bearer-when-configured` | `read:*` | Lists configured AI backend services. |
+| `GET` | `/v1/ai/token-usage` | `bearer-when-configured` | `read:*` | Token usage statistics. |
+| `GET` | `/v1/ai/traces` | `bearer-when-configured` | `read:*` | AI request traces. |
+| `GET` | `/v1/ai/cost` | `bearer-when-configured` | `read:*` | Cost analysis across AI providers. |
+
+### Example: `GET /v1/summary`
 
 ```json
 {
@@ -82,167 +187,6 @@ Returns a high-level summary of the current gateway state.
   "warnings": []
 }
 ```
-
-#### `GET /v1/snapshot-sync`
-
-Returns the current state of the snapshot syncer, including the last sync time, sync period, and whether a sync is currently in progress.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-#### `GET /v1/snapshot`
-
-Returns the full IR snapshot as JSON. This is the configuration that is currently being served to data planes. The response includes listeners, routes, backends, secrets, and policy configurations.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Listeners
-
-#### `GET /v1/listeners`
-
-Lists all listeners from the current snapshot. Each listener includes its name, port, protocol, TLS configuration, hostname, and attached route count.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-**Query parameters**:
-
-- `namespace` -- filter by namespace
-- `hostname` -- filter by hostname (substring match)
-
-#### `GET /v1/listeners/{name}`
-
-Returns detailed information about a specific listener, including attached routes, TLS configuration, and backend references.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Routes
-
-#### `GET /v1/routes`
-
-Lists all routes from the current snapshot. Returns routes of all types: HTTP, gRPC, TCP, UDP, and TLS.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-**Query parameters**:
-
-- `namespace` -- filter by namespace
-- `kind` -- filter by route kind (`HTTPRoute`, `GRPCRoute`, `TCPRoute`, `UDPRoute`, `TLSRoute`)
-- `listener` -- filter by parent listener name
-
-#### `GET /v1/routes/{kind}/{namespace}/{name}`
-
-Returns detailed information about a specific route, including its match rules, filters, backend references, and attached policies.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Backends
-
-#### `GET /v1/backends`
-
-Lists all backends from the current snapshot. Returns Service backends, AIService backends, and custom backends with their endpoint addresses, health status, and load balancing configuration.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-**Query parameters**:
-
-- `namespace` -- filter by namespace
-
-#### `GET /v1/backends/{namespace}/{name}`
-
-Returns detailed information about a specific backend, including its endpoint list, health check configuration, and load balancing policy.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Nodes
-
-#### `GET /v1/nodes`
-
-Lists all known data plane nodes. Each node entry includes its connection status, snapshot version, uptime, and health.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-#### `GET /v1/nodes/{name}`
-
-Returns detailed information about a specific data plane node, including its status history and configuration drift information.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Infrastructure
-
-#### `GET /v1/infrastructure`
-
-Returns infrastructure-level information including the Kubernetes namespace, node details, and resource counts.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Resource management
-
-#### `GET /v1/resources`
-
-Lists Kubernetes resources managed by the gateway. Supports filtering by namespace, kind, and label selector.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-**Query parameters**:
-
-- `namespace` -- filter by namespace
-- `kind` -- filter by resource kind (e.g., `Gateway`, `HTTPRoute`, `Secret`)
-- `labels` -- filter by label selector
-
-#### `GET /v1/resources/{kind}/{namespace}/{name}`
-
-Returns a single Kubernetes resource. The response includes the full object as JSON with metadata, spec, and status.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Queries
-
-#### `GET /v1/queries`
-
-Executes a resource query against the cluster. Supports filtering, sorting, and field selection.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Data plane aggregation
-
-#### `GET /v1/dataplane`
-
-When data plane aggregation is configured, this endpoint returns aggregated information from all connected data plane instances, including their individual admin API responses.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Metrics
-
-#### `GET /v1/metrics`
-
-Returns the current state of control plane metrics. This is the same data exposed on the Prometheus metrics endpoint but filtered to the metrics namespace.
-
-**Auth**: bearer-when-configured
-**Response**: `application/json`
-
-### Chatbot
-
-#### `POST /v1/chat`
-
-Provides a natural language interface for querying gateway state. Accepts a JSON body with a user query and returns a structured response with relevant gateway information.
-
-**Auth**: bearer-when-configured
-**Request**: `application/json`
-**Response**: `application/json`
 
 ## Rate limiting and timeouts
 
