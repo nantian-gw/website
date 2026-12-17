@@ -441,3 +441,72 @@ test("built landing pages emit page-specific canonicals and avoid inline landing
   assert.match(home, /<script[^>]*src="\/_astro\/quickstart\.client\.[^"]+\.js"[^>]*><\/script>/i);
   assert.match(about, /<script[^>]*src="\/_astro\/navbar\.client\.[^"]+\.js"[^>]*><\/script>/i);
 });
+
+const dashboardHelmDocPaths = [
+  "src/content/docs/operations/dashboard.mdx",
+  "src/content/docs/zh/operations/dashboard.mdx",
+];
+
+const dashboardChartKeys = new Set([
+  "dashboard",
+  "dashboard.enabled",
+  "dashboard.replicas",
+  "dashboard.authSecret",
+  "dashboard.authExistingSecret",
+  "dashboard.serviceAccount.create",
+  "dashboard.serviceAccount.name",
+  "dashboard.serviceAccount.automountServiceAccountToken",
+  "dashboard.image.repository",
+  "dashboard.image.tag",
+  "dashboard.image.pullPolicy",
+  "dashboard.resources",
+  "dashboard.nodeSelector",
+  "dashboard.tolerations",
+  "dashboard.affinity",
+  "dashboard.ingress.enabled",
+  "dashboard.ingress.className",
+  "dashboard.ingress.host",
+  "dashboard.ingress.tls",
+]);
+
+function yamlSnippetEntries(snippet) {
+  const entries = [];
+  const stack = [];
+  for (const line of snippet.split("\n")) {
+    const match = /^(\s*)([A-Za-z0-9_.-]+):(?:\s+(.*))?$/.exec(line);
+    if (!match) continue;
+    const indent = match[1].length;
+    while (stack.length > 0 && stack[stack.length - 1].indent >= indent) stack.pop();
+    const key = [...stack.map((entry) => entry.key), match[2]].join(".");
+    stack.push({ key: match[2], indent });
+    entries.push({ key, value: (match[3] ?? "").trim() });
+  }
+  return entries;
+}
+
+test("dashboard docs match the Helm chart dashboard values and Ingress shape", () => {
+  for (const path of dashboardHelmDocPaths) {
+    const doc = read(path);
+    const snippets = [...doc.matchAll(/```yaml\n([\s\S]*?)```/g)].map((match) => match[1]);
+
+    assert.ok(snippets.length >= 2, `${path} should include Helm values and Ingress examples`);
+    const entries = snippets.flatMap((snippet) => yamlSnippetEntries(snippet));
+    const byKey = new Map(entries.map((entry) => [entry.key, entry.value]));
+
+    for (const entry of entries) {
+      const supported = [...dashboardChartKeys].some(
+        (key) => key === entry.key || key.startsWith(`${entry.key}.`) || entry.key.startsWith(`${key}.`),
+      );
+      assert.ok(supported, `${path} documents unsupported dashboard Helm key ${entry.key}`);
+    }
+
+    assert.ok(byKey.has("dashboard.serviceAccount.create"), `${path} should document dashboard.serviceAccount.create`);
+    assert.equal(byKey.get("dashboard.replicas"), "2");
+    assert.equal(byKey.get("dashboard.image.repository"), "nantian-gw/dashboard");
+    assert.match(byKey.get("dashboard.image.tag") ?? "", /^"?[^\s"]+"?$/, "dashboard.image.tag is a non-empty string");
+    assert.equal(byKey.get("dashboard.ingress.host"), "dashboard.nantian.example.com");
+    assert.match(byKey.get("dashboard.ingress.host") ?? "", /^[A-Za-z0-9.-]+$/, "dashboard.ingress.host is a string");
+    assert.match(doc, /networkPolicies\.enabled/);
+    assert.match(doc, /networkPolicies\.egress\.enabled/);
+  }
+});
