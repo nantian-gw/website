@@ -9,7 +9,7 @@ Project website and documentation for [Nantian Gateway](https://github.com/nanti
 
 | Component    | Technology                               |
 |-------------|------------------------------------------|
-| Framework    | Astro 6                                  |
+| Framework    | Astro 7                                  |
 | Docs UI     | Starlight                                |
 | Styling     | Tailwind CSS v4                          |
 | Language    | TypeScript                               |
