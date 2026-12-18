@@ -84,9 +84,9 @@ const org = {
 
 <Default {...Astro.props}><slot /></Default>
 <ClientRouter />
-<script is:inline type="application/ld+json" set:html={JSON.stringify(breadcrumbList)} />
-<script is:inline type="application/ld+json" set:html={JSON.stringify(webPage)} />
-<script is:inline type="application/ld+json" set:html={JSON.stringify(org)} />
+<script is:inline type="application/ld+json" set:html={JSON.stringify(breadcrumbList)}></script>
+<script is:inline type="application/ld+json" set:html={JSON.stringify(webPage)}></script>
+<script is:inline type="application/ld+json" set:html={JSON.stringify(org)}></script>
 <script>
   async function renderMermaid() {
     const nodes = Array.from(
@@ -97,6 +97,29 @@ const org = {
     mermaid.initialize({ startOnLoad: false });
     await mermaid.run({ nodes });
   }
+  function addTextSeparator(node: Node | null) {
+    const next = node?.nextSibling;
+    if (!node || (next?.nodeType === Node.TEXT_NODE && next.textContent?.trim() === '')) return;
+    node.parentNode?.insertBefore(document.createTextNode(' '), node.nextSibling);
+  }
+  function syncSearchButtonLabel() {
+    const button = document.querySelector('button[data-open-modal]');
+    const shortcut = button?.querySelector('kbd');
+    if (!button || !shortcut) return;
+    // Separate visible tokens so the accessible name matches the rendered label text.
+    addTextSeparator(button.querySelector('span'));
+    for (const key of shortcut.querySelectorAll('kbd')) addTextSeparator(key);
+    const label = button.getAttribute('aria-label')?.trim();
+    const keys = Array.from(shortcut.querySelectorAll('kbd'))
+      .map((key) => key.textContent?.trim() ?? '')
+      .filter(Boolean)
+      .join(' ');
+    if (label && keys && !label.includes(keys)) {
+      button.setAttribute('aria-label', `${label} ${keys}`);
+    }
+  }
+  syncSearchButtonLabel();
+  document.addEventListener('astro:page-load', syncSearchButtonLabel);
   document.addEventListener('astro:page-load', renderMermaid);
   // Preserve scroll position during client-side navigation
   if (history.scrollRestoration) {
@@ -112,3 +135,4 @@ const org = {
       window.scrollTo(pos.x, pos.y);
     }
   });
+</script>
