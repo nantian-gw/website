@@ -15,6 +15,7 @@ Nantian Gateway 提供一些默认关闭的实验功能。这些 API 可用于�
 | Chart 运行时模式 | `featureMode` | `standard` | 渲染 standard 或 experimental 的 Nantian Gateway 运行时集成点。 |
 | Gateway API CRD 渲染 | `gatewayAPI.installCRDs` | `false` | 控制 Chart 是否渲染官方 Gateway API CRD。 |
 | Gateway API CRD 通道 | `gatewayAPI.channel` | `standard` | 启用 CRD 渲染时选择官方 `standard` 或 `experimental` bundle。 |
+| 控制面实验 Gateway | `controlplane.config.features.enableExperimentalGateway` | `false` | 启用实验性 Gateway API 支持，包括 `SecurityPolicy` 的 scheme 注册、watch、翻译和状态 reconcile。 |
 | 控制面 AI Gateway | `controlplane.config.features.enableAiGateway` | `false` | 在同时设置 `featureMode: experimental` 时启用 `AIService` 支持。 |
 
 `featureMode: experimental` 会渲染实验性 Gateway runtime 集成点。`gatewayAPI.installCRDs` 和 `gatewayAPI.channel` 只控制 CRD 渲染。AI Gateway 仍需显式开启：同时设置 `featureMode: experimental` 和 `controlplane.config.features.enableAiGateway: true`。
@@ -71,6 +72,7 @@ features:
   - `aiservices.gateway.nantian.dev`
   - `tokenpolicies.gateway.nantian.dev`
   - `wasmplugins.gateway.nantian.dev`
+  - `securitypolicies.gateway.nantian.dev`
 
 Nantian CRD 是 `gateway.nantian.dev/v1alpha1` 下的 namespaced 扩展资源。`BackendLBPolicy` 是 `gateway.networking.k8s.io/v1alpha2` 下的 Gateway API experimental 资源。
 
@@ -82,6 +84,7 @@ Nantian CRD 是 `gateway.nantian.dev/v1alpha1` 下的 namespaced 扩展资源。
 kubectl get crd aiservices.gateway.nantian.dev
 kubectl get crd tokenpolicies.gateway.nantian.dev
 kubectl get crd wasmplugins.gateway.nantian.dev
+kubectl get crd securitypolicies.gateway.nantian.dev
 kubectl get crd backendlbpolicies.gateway.networking.k8s.io
 ```
 
@@ -96,4 +99,4 @@ kubectl logs -n nantian-gw deploy/nantian-gw-dataplane --tail=100
 
 ## 使用这些 API
 
-CRD 和 flag 准备好后，请创建符合当前 schema 的资源。`AIService`、`TokenPolicy`、`WasmPlugin` 和 `BackendLBPolicy` 示例见[自定义与实验资源](/zh/api-reference/crds/)。
+CRD 和 flag 准备好后，请创建符合当前 schema 的资源。`AIService`、`TokenPolicy`、`WasmPlugin`、`BackendLBPolicy` 和 `SecurityPolicy` 示例见[自定义与实验资源](/zh/api-reference/crds/)。`SecurityPolicy` 仅翻译第一个 `authn.jwt.issuers` 条目；同一目标上重叠的策略按最旧策略生效。
