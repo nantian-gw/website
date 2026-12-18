@@ -395,9 +395,9 @@ test("docs pages keep required Starlight inline scripts and CSP allows them", ()
   const landingHome = readArtifact("dist/index.html");
 
   assert.match(headers, /script-src[^\n]*'unsafe-inline'/);
-  assert.match(docsPage, /window\.StarlightThemeProvider/);
-  assert.match(docsPage, /customElements\.define\("starlight-theme-select"/);
-  assert.match(docsPage, /customElements\.define\("starlight-lang-select"/);
+  assert.match(docsPage, /localStorage\.getItem\(['"]starlight-theme['"]\)/);
+  assert.match(docsPage, /customElements\.define\([`'"]starlight-theme-select[`'"]/);
+  assert.match(docsPage, /customElements\.define\([`'"]starlight-lang-select[`'"]/);
   assert.match(landingHome, /<script[^>]*src="\/_astro\/navbar\.client\.[^"]+\.js"[^>]*><\/script>/i);
 });
 
