@@ -11,6 +11,11 @@ export const CHART_DEFAULTS = Object.freeze({
   installCRDs: true,
   channel: "standard",
   imageTag: "v2026.08.0-alpha.1",
+  componentTags: Object.freeze({
+    controlplane: "v2026.08.0-alpha.1",
+    dataplane: "v2026.08.0-alpha.1",
+    dashboard: "v2026.08.0-alpha.1",
+  }),
 });
 
 function normalizeScalar(value) {
@@ -29,6 +34,23 @@ function topLevelBlock(yaml, key) {
   return block;
 }
 
+function childBlock(lines, key) {
+  const start = lines.findIndex((line) => new RegExp(`^\\s+${key}:\\s*(?:#.*)?$`).test(line));
+  if (start === -1) return [];
+  const indent = lines[start].match(/^\s*/)[0].length;
+  const block = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.trim() === "" || line.trimStart().startsWith("#")) {
+      block.push(line);
+      continue;
+    }
+    if (line.match(/^\s*/)[0].length <= indent) break;
+    block.push(line);
+  }
+  return block;
+}
+
 export function extractChartDefaults(valuesYaml) {
   const featureMode = valuesYaml.match(/^featureMode:\s*(\S+)/m)?.[1];
   const gatewayAPI = topLevelBlock(valuesYaml, "gatewayAPI").join("\n");
@@ -37,9 +59,8 @@ export function extractChartDefaults(valuesYaml) {
 
   const componentTags = {};
   for (const component of ["controlplane", "dataplane", "dashboard"]) {
-    const block = topLevelBlock(valuesYaml, component).join("\n");
-    const imageBlock = block.match(/^\s+image:\n((?: {4,}.*\n?)*)/m)?.[1] ?? "";
-    const tag = imageBlock.match(/^\s+tag:\s*(\S+)/m)?.[1];
+    const imageLines = childBlock(topLevelBlock(valuesYaml, component), "image");
+    const tag = imageLines.join("\n").match(/^\s+tag:\s*(\S+)/m)?.[1];
     if (tag) componentTags[component] = normalizeScalar(tag);
   }
 
@@ -82,6 +103,15 @@ function keyDefaultsSection(text) {
   return section(text, /^## (?:Key Default Values|关键默认值)\s*$/m);
 }
 
+function findPlatformSnippet(text) {
+  const blocks = [...text.matchAll(/```yaml\r?\n([\s\S]*?)```/g)].map((match) => match[1]);
+  for (const block of blocks) {
+    const match = block.match(/^gatewayAPI:\n {2}installCRDs: (\w+)\n {2}channel: (\w+)/m);
+    if (match) return match;
+  }
+  return null;
+}
+
 export function collectChartDefaultsViolations(defaults = CHART_DEFAULTS) {
   const issues = [];
   const expect = () => {
@@ -94,12 +124,15 @@ export function collectChartDefaultsViolations(defaults = CHART_DEFAULTS) {
     if (defaults.installCRDs !== CHART_DEFAULTS.installCRDs) {
       issues.push(`gatewayAPI.installCRDs mismatch: values=${defaults.installCRDs}, expected=${CHART_DEFAULTS.installCRDs}`);
     }
-    for (const [component, tag] of Object.entries(defaults.componentTags ?? {})) {
-      if (tag !== CHART_DEFAULTS.imageTag) {
+    for (const component of ["controlplane", "dataplane", "dashboard"]) {
+      const tag = (defaults.componentTags ?? {})[component];
+      if (!tag) {
+        issues.push(`${component}.image.tag missing from chart values`);
+      } else if (tag !== CHART_DEFAULTS.imageTag) {
         issues.push(`${component}.image.tag mismatch: values=${tag}, expected=${CHART_DEFAULTS.imageTag}`);
       }
     }
-    if (defaults.imageTag !== CHART_DEFAULTS.imageTag) {
+    if (defaults.imageTag && defaults.imageTag !== CHART_DEFAULTS.imageTag) {
       issues.push(`chart image tag mismatch: values=${defaults.imageTag}, expected=${CHART_DEFAULTS.imageTag}`);
     }
   };
@@ -147,7 +180,7 @@ export function collectChartDefaultsViolations(defaults = CHART_DEFAULTS) {
   }
 
   for (const path of ["configuration/helm-values.mdx", "zh/configuration/helm-values.mdx"]) {
-    const platformSnippet = readDoc(path).match(/```yaml\n(?:.|\n)*?gatewayAPI:\n {2}installCRDs: (\w+)\n {2}channel: (\w+)(?:.|\n)*?```/);
+    const platformSnippet = findPlatformSnippet(readDoc(path));
     if (!platformSnippet || platformSnippet[1] !== String(defaults.installCRDs) || platformSnippet[2] !== defaults.channel) {
       issues.push(`${path}: platform-level gatewayAPI defaults do not match installCRDs=${defaults.installCRDs}, channel=${defaults.channel}`);
     }
@@ -181,10 +214,16 @@ export function collectChartDefaultsViolations(defaults = CHART_DEFAULTS) {
 
 export function main(argv = process.argv.slice(2)) {
   const valuesFlagIndex = argv.indexOf("--values");
-  const valuesPath =
-    valuesFlagIndex !== -1
-      ? argv[valuesFlagIndex + 1]
-      : process.env.HELM_CHART_VALUES_PATH ?? null;
+  let valuesPath = process.env.HELM_CHART_VALUES_PATH ?? null;
+  if (valuesFlagIndex !== -1) {
+    const candidate = argv[valuesFlagIndex + 1];
+    if (!candidate || candidate.startsWith("--")) {
+      console.error("❌ FAIL: --values requires a path to a chart values.yaml file");
+      process.exitCode = 1;
+      return;
+    }
+    valuesPath = candidate;
+  }
 
   let defaults = CHART_DEFAULTS;
   if (valuesPath) {
