@@ -22,7 +22,7 @@ Need production features (rollback, hooks, values)?
 | [Helm](/installation/helm/) | Most installations, upgrades, and value overrides. | Uses the chart repository at `https://chart.nantian.dev`. |
 | [Kustomize](/installation/kustomize/) | GitOps or repository-local manifest customization. | Uses overlays from the component repositories. |
 
-Install Gateway API CRDs before installing the gateway. The quick start uses the Gateway API v1.5.1 standard CRD bundle.
+The Helm chart installs the Gateway API v1.5.1 standard CRD bundle by default (`gatewayAPI.installCRDs: true`). For Kustomize installs or platform-managed CRDs, install the CRD bundle before installing the gateway.
 
 ## What Helm Installs
 
@@ -60,8 +60,8 @@ The chart defaults are intentionally conservative:
 - Images use `global.imageRegistry: "ghcr.io"` with repositories `nantian-gw/nantian-controlplane`, `nantian-gw/dataplane`, and `nantian-gw/dashboard`.
 - Control plane, data plane, and dashboard each run two replicas by default.
 - The chart runs in `featureMode: standard` by default.
-- The chart does not render Gateway API CRDs by default: `gatewayAPI.installCRDs: false` and `gatewayAPI.channel: standard`.
-- The chart defaults to `latest` image tags with `pullPolicy: IfNotPresent` for control plane, data plane, and dashboard; production environments should pin a specific release tag or digest explicitly in their values files.
+- The chart installs the standard Gateway API CRDs by default: `gatewayAPI.installCRDs: true` and `gatewayAPI.channel: standard`. Set `gatewayAPI.installCRDs: false` explicitly when CRDs are managed at the platform layer.
+- The chart defaults to `v2026.08.0-alpha.1` image tags with `pullPolicy: IfNotPresent` for control plane, data plane, and dashboard; production environments should pin a specific release tag or digest explicitly in their values files.
 - HPA is disabled by default with `hpa.enabled: false`.
 - Prometheus Operator ServiceMonitor resources are disabled by default with `serviceMonitor.enabled: false`.
 - NetworkPolicies are enabled by default with `networkPolicies.enabled: true`.
