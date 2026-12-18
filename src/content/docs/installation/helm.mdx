@@ -91,7 +91,7 @@ gatewayAPI:
 ```
 
 `featureMode` controls Nantian Gateway runtime feature gates. Set to `experimental` to enable AI Gateway, Wasm, TokenPolicy, and RoutePolicy features.
-`gatewayAPI.installCRDs` controls whether this chart renders official Gateway API CRDs. When `true`, the chart installs the standard Gateway API CRDs automatically.
+`gatewayAPI.installCRDs` controls whether this chart renders official Gateway API CRDs. It defaults to `true`, which installs the standard Gateway API CRDs automatically; set it to `false` when CRDs are platform-managed.
 
 ### Global And GatewayClass
 
@@ -116,7 +116,7 @@ controlplane:
   replicas: 2
   image:
     repository: "nantian-gw/nantian-controlplane"
-    # tag: "v2026.08.0-alpha.1"  # defaults to appVersion
+    tag: "v2026.08.0-alpha.1"
     pullPolicy: IfNotPresent
   config:
     grpcAddr: ":18080"
@@ -128,7 +128,7 @@ controlplane:
       enableAiGateway: false
 ```
 
-The image tag defaults to the chart's `appVersion`. Override with a specific release tag or an image digest for production.
+The chart defaults `controlplane.image.tag`, `dataplane.image.tag`, and `dashboard.image.tag` to `v2026.08.0-alpha.1`. Override with a specific release tag or an image digest for production.
 Release tags are published to `ghcr.io/nantian-gw/` (public, no auth needed).
 
 The control plane service split is:
@@ -147,7 +147,7 @@ dataplane:
   replicas: 2
   image:
     repository: "nantian-gw/dataplane"
-    tag: "latest"
+    tag: "v2026.08.0-alpha.1"
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -190,11 +190,11 @@ dashboard:
   replicas: 2
   image:
     repository: "nantian-gw/dashboard"
-    tag: "latest"
+    tag: "v2026.08.0-alpha.1"
     pullPolicy: IfNotPresent
 ```
 
-The chart defaults to `latest` image tags for control plane, data plane, and dashboard. Production environments should pin a specific release tag or digest explicitly in their values files.
+The chart defaults to the `v2026.08.0-alpha.1` image tag for control plane, data plane, and dashboard. Production environments should pin a specific release tag or digest explicitly in their values files.
 
 Disable the dashboard when you do not need the web UI:
 

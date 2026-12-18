@@ -12,7 +12,7 @@ Nantian Gateway 在 Kubernetes 中以三个 workload 运行：Go 控制面、Rus
 | [Helm](/zh/installation/helm/) | 大多数安装、升级和 values 覆盖。 | 使用 chart 仓库 `https://chart.nantian.dev`。 |
 | [Kustomize](/zh/installation/kustomize/) | GitOps 或仓库内清单自定义。 | 使用组件仓库中的 overlays。 |
 
-安装网关前需要先安装 Gateway API CRD。快速开始使用 Gateway API v1.5.1 standard CRD bundle。
+Helm chart 默认会安装 Gateway API v1.5.1 standard CRD bundle（`gatewayAPI.installCRDs: true`）。使用 Kustomize 或由平台统一管理 CRD 时，请在安装网关前先安装 CRD bundle。
 
 ## Helm 会安装什么
 
@@ -50,8 +50,8 @@ Chart 默认值偏保守：
 - 镜像使用 `global.imageRegistry: "ghcr.io"`，仓库分别是 `nantian-gw/nantian-controlplane`、`nantian-gw/dataplane` 和 `nantian-gw/dashboard`。
 - 控制面、数据面和 dashboard 默认各运行 2 个副本。
 - Chart 默认使用 `featureMode: standard`。
-- Chart 默认不渲染 Gateway API CRD：`gatewayAPI.installCRDs: false`，`gatewayAPI.channel: standard`。
-- 当前 chart 默认对 controlplane、dataplane 和 dashboard 都使用 `v2026.06.0` 发布 tag（并采用 `pullPolicy: IfNotPresent`）；生产环境仍应在 values 文件里显式固定特定发布 tag 或 digest。
+- Chart 默认渲染标准 Gateway API CRD：`gatewayAPI.installCRDs: true`，`gatewayAPI.channel: standard`。如果 CRD 由平台层统一管理，请显式设置 `gatewayAPI.installCRDs: false`。
+- 当前 chart 默认对 controlplane、dataplane 和 dashboard 都使用 `v2026.08.0-alpha.1` 发布 tag（并采用 `pullPolicy: IfNotPresent`）；生产环境仍应在 values 文件里显式固定特定发布 tag 或 digest。
 - HPA 默认关闭，配置为 `hpa.enabled: false`。
 - Prometheus Operator ServiceMonitor 默认关闭，配置为 `serviceMonitor.enabled: false`。
 - NetworkPolicy 默认开启，配置为 `networkPolicies.enabled: true`。
