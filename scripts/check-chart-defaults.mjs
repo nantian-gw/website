@@ -103,11 +103,25 @@ function keyDefaultsSection(text) {
   return section(text, /^## (?:Key Default Values|关键默认值)\s*$/m);
 }
 
-function findPlatformSnippet(text) {
+function parseChildScalars(lines) {
+  const values = {};
+  for (const line of lines) {
+    const match = line.match(/^\s+([A-Za-z0-9_-]+):\s*(.*?)\s*$/);
+    if (!match) continue;
+    const raw = match[2].replace(/\s+#.*$/, "");
+    if (!raw || raw.startsWith("#")) continue;
+    values[match[1]] = normalizeScalar(raw);
+  }
+  return values;
+}
+
+export function findPlatformSnippet(text) {
   const blocks = [...text.matchAll(/```yaml\r?\n([\s\S]*?)```/g)].map((match) => match[1]);
   for (const block of blocks) {
-    const match = block.match(/^gatewayAPI:\n {2}installCRDs: (\w+)\n {2}channel: (\w+)/m);
-    if (match) return match;
+    const gatewayBlock = topLevelBlock(block, "gatewayAPI");
+    if (gatewayBlock.length === 0) continue;
+    const values = parseChildScalars(gatewayBlock);
+    if (values.installCRDs !== undefined || values.channel !== undefined) return values;
   }
   return null;
 }
@@ -181,8 +195,13 @@ export function collectChartDefaultsViolations(defaults = CHART_DEFAULTS) {
 
   for (const path of ["configuration/helm-values.mdx", "zh/configuration/helm-values.mdx"]) {
     const platformSnippet = findPlatformSnippet(readDoc(path));
-    if (!platformSnippet || platformSnippet[1] !== String(defaults.installCRDs) || platformSnippet[2] !== defaults.channel) {
-      issues.push(`${path}: platform-level gatewayAPI defaults do not match installCRDs=${defaults.installCRDs}, channel=${defaults.channel}`);
+    if (!platformSnippet || platformSnippet.installCRDs !== String(defaults.installCRDs) || platformSnippet.channel !== defaults.channel) {
+      const found = platformSnippet
+        ? `found installCRDs=${platformSnippet.installCRDs ?? "missing"}, channel=${platformSnippet.channel ?? "missing"}`
+        : "gatewayAPI snippet not found";
+      issues.push(
+        `${path}: platform-level gatewayAPI defaults do not match installCRDs=${defaults.installCRDs}, channel=${defaults.channel} (${found})`,
+      );
     }
   }
 

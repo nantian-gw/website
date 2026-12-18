@@ -5,6 +5,7 @@ import {
   CHART_DEFAULTS,
   collectChartDefaultsViolations,
   extractChartDefaults,
+  findPlatformSnippet,
   main,
 } from "../scripts/check-chart-defaults.mjs";
 
@@ -100,6 +101,24 @@ test("collectChartDefaultsViolations reports a drifted chart image tag", () => {
   const issues = collectChartDefaultsViolations(drifted);
   assert.ok(issues.some((issue) => issue.includes("controlplane.image.tag mismatch: values=latest")));
   assert.ok(issues.some((issue) => issue.includes("chart image tag mismatch: values=latest")));
+});
+
+test("findPlatformSnippet handles reordered keys, comments, and varied indentation", () => {
+  const text = `\`\`\`yaml
+rbac:
+  create: true
+
+gatewayAPI:
+    # channel listed before installCRDs
+    channel: "standard"
+    installCRDs: 'true'
+\`\`\`
+`;
+
+  assert.deepEqual(findPlatformSnippet(text), {
+    channel: "standard",
+    installCRDs: "true",
+  });
 });
 
 test("--values without a path fails with a usage error", () => {

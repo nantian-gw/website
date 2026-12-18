@@ -79,4 +79,5 @@ jobs:
         with:
           repository: nantian-gw/helm-charts
           path: .helm-charts
+          persist-credentials: false
       - run: node scripts/check-chart-defaults.mjs --values .helm-charts/charts/nantian-gw/values.yaml
