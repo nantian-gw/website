@@ -16,6 +16,7 @@ Nantian Gateway 使用标准 Gateway API 资源进行路由。安装相关 CRD �
 | `TokenPolicy` | `gateway.nantian.dev/v1alpha1` | Namespaced | 将 token 和请求限制附加到本地 Gateway API 目标资源。 |
 | `WasmPlugin` | `gateway.nantian.dev/v1alpha1` | Namespaced | 加载 Wasm 模块并绑定到目标资源。 |
 | `BackendLBPolicy` | `gateway.networking.k8s.io/v1alpha2` | Namespaced | 配置后端负载均衡策略和会话保持。 |
+| `SecurityPolicy` | `gateway.nantian.dev/v1alpha1` | Namespaced | 为本地 Gateway API 目标附加认证、授权、CORS、限流和 IP 允许/拒绝策略。 |
 
 创建这些资源前，请先阅读[实验功能](/zh/configuration/experimental-features/)。
 
@@ -172,6 +173,65 @@ spec:
       keyType: Header
       headerName: x-session-id
 ```
+
+## SecurityPolicy
+
+`SecurityPolicy` 为本地 Gateway API 目标资源附加认证、授权、CORS、限流和 IP 允许/拒绝规则。
+
+SecurityPolicy 需要开启实验性 Gateway feature flag（`controlplane.config.features.enableExperimentalGateway: true`，或 Helm 的 `featureMode: experimental`）并安装 `securitypolicies.gateway.nantian.dev` CRD。支持的 target kind 为 `gateway.networking.k8s.io` 的 `Gateway`、`HTTPRoute`、`GRPCRoute`，以及 core `Service`（`group: ""`）。`targetRefs` 仅引用同一 namespace 内的对象。多个策略指向同一对象时，按创建时间最早的策略生效（时间相同则按 namespace/name 排序）。
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `spec.targetRefs` | Yes | `LocalPolicyTargetReference` 列表；`group`、`kind`、`name` 必填。支持 `Gateway`、`HTTPRoute`、`GRPCRoute`、`Service`。 |
+| `spec.authn.jwt.issuers[]` | No | JWT 校验配置：`issuer`、`jwksUrl`、`audience`、`headerName`、`tokenPrefix`、`claimsToHeaders` 和 `cacheTtlSecs`。仅翻译第一个 issuer 条目。 |
+| `spec.authn.oidc` | No | OIDC provider URL、`clientId`、`clientSecretRef`、`callbackPath`、`scopes`、`redirectUrl` 以及 session 签名 key、cookie 名称和 TTL。 |
+| `spec.authn.basicAuth` | No | `htpasswdRef`、`bcrypt` 和 `realm`。 |
+| `spec.authz.external` | No | 外部授权：`protocol`、`backendRef`（`namespace`、`name`、`port`）、`http`（`pathPrefix`、`headersToAdd`）、`grpc`（`grpcService`）和 `forwardBodyMaxSize`。 |
+| `spec.cors` | No | `allowOrigins`、`allowMethods`、`allowHeaders`、`exposeHeaders`、`allowCredentials`、`maxAge`。 |
+| `spec.rateLimit[]` | No | 规则字段：`scope`（由运行时策略解释的范围字符串，例如 `route`）、`requestsPerSecond`、`burst`、`keyType`、`keyHeaderName`、`onLimit`（例如 `reject`）。 |
+| `spec.ip` | No | `allowCIDRs` 和 `denyCIDRs`。 |
+
+示例：
+
+```yaml
+apiVersion: gateway.nantian.dev/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: api-protection
+  namespace: nantian-demo
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: api-route
+  authn:
+    jwt:
+      issuers:
+        - issuer: https://issuer.example.com
+          jwksUrl: https://issuer.example.com/.well-known/jwks.json
+          audience: api
+          headerName: Authorization
+          tokenPrefix: Bearer
+          claimsToHeaders:
+            sub: x-user-id
+          cacheTtlSecs: 300
+  cors:
+    allowOrigins:
+      - https://app.example.com
+    allowMethods:
+      - GET
+      - POST
+  rateLimit:
+    - scope: route
+      requestsPerSecond: 100
+      burst: 200
+      onLimit: reject
+  ip:
+    denyCIDRs:
+      - 10.0.0.0/8
+```
+
+启用实验性 Gateway 模式时，控制面会设置 `Accepted=True` status condition，但不会在 status 中报告逐目标解析失败。
 
 ## 下一步
 
