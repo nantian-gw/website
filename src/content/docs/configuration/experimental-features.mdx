@@ -1,9 +1,9 @@
 ---
 title: Experimental Features
-description: "Enable experimental AI Gateway, Wasm plugins, token policies, and extended Gateway API features. Feature flags, CRD setup, and Helm values reference."
+description: "Enable experimental AI Gateway, Wasm plugins, token policies, security policies, and extended Gateway API features. Feature flags, CRD setup, and Helm values reference."
 ---
 
-Nantian Gateway ships several experimental features that are disabled by default. These APIs are useful for testing AI routing, token policies, Wasm extensions, and experimental Gateway API policies, but their schemas and runtime behavior may change.
+Nantian Gateway ships several experimental features that are disabled by default. These APIs are useful for testing AI routing, token policies, Wasm extensions, security policies, and experimental Gateway API policies, but their schemas and runtime behavior may change.
 
 :::caution[Experimental APIs]
 Enable these features deliberately. Install the required CRDs, select the matching chart feature mode, enable the specific control plane feature flags you need, and test the full route path before relying on experimental behavior.
@@ -16,6 +16,7 @@ Enable these features deliberately. Install the required CRDs, select the matchi
 | Chart runtime mode | `featureMode` | `standard` | Renders standard or experimental Nantian Gateway runtime integration points. |
 | Gateway API CRD rendering | `gatewayAPI.installCRDs` | `false` | Controls whether the chart renders official Gateway API CRDs. |
 | Gateway API CRD channel | `gatewayAPI.channel` | `standard` | Selects the official `standard` or `experimental` CRD bundle when CRD rendering is enabled. |
+| Control plane experimental Gateway | `controlplane.config.features.enableExperimentalGateway` | `false` | Enables experimental Gateway API support, including `SecurityPolicy` scheme registration, watches, translation, and status reconciliation. |
 | Control plane AI Gateway | `controlplane.config.features.enableAiGateway` | `false` | Enables `AIService` support when `featureMode: experimental` is also set. |
 
 `featureMode: experimental` renders the experimental Gateway runtime integration points. `gatewayAPI.installCRDs` and `gatewayAPI.channel` only control CRD rendering. AI Gateway support is still explicit: set `controlplane.config.features.enableAiGateway: true` together with `featureMode: experimental`.
@@ -72,6 +73,7 @@ Install the standard Gateway API CRDs for core resources such as `Gateway` and `
   - `aiservices.gateway.nantian.dev`
   - `tokenpolicies.gateway.nantian.dev`
   - `wasmplugins.gateway.nantian.dev`
+  - `securitypolicies.gateway.nantian.dev`
 
 The Nantian CRDs are namespaced extension resources under `gateway.nantian.dev/v1alpha1`. `BackendLBPolicy` is a Gateway API experimental resource under `gateway.networking.k8s.io/v1alpha2`.
 
@@ -83,6 +85,7 @@ Check CRDs first:
 kubectl get crd aiservices.gateway.nantian.dev
 kubectl get crd tokenpolicies.gateway.nantian.dev
 kubectl get crd wasmplugins.gateway.nantian.dev
+kubectl get crd securitypolicies.gateway.nantian.dev
 kubectl get crd backendlbpolicies.gateway.networking.k8s.io
 ```
 
@@ -97,7 +100,7 @@ Missing CRDs cause resource creation failures. Disabled control plane feature fl
 
 ## Use The APIs
 
-After the CRDs and flags are in place, create resources that match the current schemas. Start with [Custom And Experimental Resources](/api-reference/crds/) for examples of `AIService`, `TokenPolicy`, `WasmPlugin`, and `BackendLBPolicy`.
+After the CRDs and flags are in place, create resources that match the current schemas. Start with [Custom And Experimental Resources](/api-reference/crds/) for examples of `AIService`, `TokenPolicy`, `WasmPlugin`, `BackendLBPolicy`, `RoutePolicy`, and `SecurityPolicy`.
 
 ## Feature Stability Roadmap
 
@@ -110,6 +113,7 @@ Experimental features graduate to stable on independent timelines. The table bel
 | WasmPlugin | `wasmplugins.gateway.nantian.dev` | `v1alpha1` | Experimental | TBD |
 | BackendLBPolicy | `backendlbpolicies.gateway.networking.k8s.io` | `v1alpha2` | Upstream experimental | Follows Gateway API |
 | RoutePolicy | `routepolicies.gateway.nantian.dev` | `v1alpha1` | Experimental | TBD |
+| SecurityPolicy | `securitypolicies.gateway.nantian.dev` | `v1alpha1` | Experimental | TBD |
 
 ### Migration from Experimental to Stable
 
@@ -128,3 +132,4 @@ Monitor the [changelog](https://github.com/nantian-gw/gateway/releases) for depr
 - **TokenPolicy**: Token counting is approximate for streaming responses. The count may differ from the provider's billing report.
 - **WasmPlugin**: Plugins run in a single-threaded Wasmtime instance per worker. CPU-intensive plugins impact proxy throughput.
 - **BackendLBPolicy**: Session persistence requires a configured shared secret for multi-replica deployments. Without it, sessions are lost on replica restart.
+- **SecurityPolicy**: Only the first `authn.jwt.issuers` entry is translated; overlapping policies targeting the same object resolve to the oldest policy. Status reconciliation sets `Accepted` but does not report per-target resolution failures.
