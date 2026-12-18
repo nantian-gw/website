@@ -68,7 +68,7 @@ namespace:
   name: "nantian-gw"
 
 gatewayAPI:
-  installCRDs: false
+  installCRDs: true
   channel: standard
 
 rbac:
@@ -82,7 +82,7 @@ Use these values to answer platform questions first:
 - Are images pulled from the public registry, or from an internal mirror?
 - Does the release create its own RBAC, or does the cluster provide equivalent permissions separately?
 
-In multi-tenant clusters, `gatewayAPI.installCRDs: false` is usually the safer choice. Manage CRDs once at the platform layer and keep application releases scoped to namespaced resources.
+The chart default is `gatewayAPI.installCRDs: true`, which installs the standard Gateway API CRD bundle. In multi-tenant clusters, set `gatewayAPI.installCRDs: false` explicitly so CRDs are managed once at the platform layer and application releases stay scoped to namespaced resources.
 
 If the platform team owns registry policy, prefer a shared global registry override:
 

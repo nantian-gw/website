@@ -68,7 +68,7 @@ namespace:
   name: "nantian-gw"
 
 gatewayAPI:
-  installCRDs: false
+  installCRDs: true
   channel: standard
 
 rbac:
@@ -82,7 +82,7 @@ rbac:
 - 镜像从公开仓库拉取，还是走企业内部镜像镜像源？
 - release 自己创建 RBAC，还是由平台提供等价权限？
 
-在多租户集群里，通常更推荐 `gatewayAPI.installCRDs: false`。把 CRD 作为平台层的统一资源管理，而不是让每个应用 release 都去碰它。
+Chart 默认值为 `gatewayAPI.installCRDs: true`，会安装标准 Gateway API CRD bundle。在多租户集群里，请显式设置 `gatewayAPI.installCRDs: false`，把 CRD 作为平台层的统一资源管理，而不是让每个应用 release 都去碰它。
 
 如果平台统一管理镜像仓库，优先用全局 registry 覆盖：
 

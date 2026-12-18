@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "audit:ci": "node ./scripts/check-npm-audit.mjs",
+    "check:chart-defaults": "node ./scripts/check-chart-defaults.mjs",
     "dev": "node --disable-warning=DEP0205 ./node_modules/astro/bin/astro.mjs dev",
     "start": "node --disable-warning=DEP0205 ./node_modules/astro/bin/astro.mjs dev",
     "build": "npm run build:astro && npm run build:llms && npm run build:markdown",
