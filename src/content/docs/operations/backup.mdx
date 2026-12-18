@@ -125,17 +125,16 @@ If you lose the entire cluster, recover in this order:
 4. **Install Nantian Gateway** via Helm:
 
    ```bash
-
-helm install nantian-gw nantian-gw/nantian-gw \
-  -f nantian-gw-helm-values.yaml \
-  -n nantian-gw --create-namespace
-
+   helm install nantian-gw nantian-gw/nantian-gw \
+     -f nantian-gw-helm-values.yaml \
+     -n nantian-gw --create-namespace
    ```
 5. **Wait for the control plane to become ready**:
+
    ```bash
    kubectl wait --for=condition=ready pod -l app=nantian-gw-controlplane -n nantian-gw --timeout=120s
    ```
-1. **Restore Gateway API resources**:
+6. **Restore Gateway API resources**:
 
    ```bash
    kubectl apply -f gateways.yaml
@@ -143,12 +142,12 @@ helm install nantian-gw nantian-gw/nantian-gw \
    kubectl apply -f grpcroutes.yaml
    # ... apply all resource files
    ```
-2. **Restore TLS secrets**:
+7. **Restore TLS secrets**:
 
    ```bash
    kubectl apply -f nantian-gw-secrets.yaml
    ```
-3. **Restore custom CRD resources**:
+8. **Restore custom CRD resources**:
 
    ```bash
    kubectl apply -f aiservices.yaml
@@ -156,7 +155,7 @@ helm install nantian-gw nantian-gw/nantian-gw \
    kubectl apply -f wasmplugins.yaml
    kubectl apply -f backendlbpolicies.yaml
    ```
-4. **Verify the gateway is operational**:
+9. **Verify the gateway is operational**:
 
    ```bash
    kubectl exec -n nantian-gw deployment/nantian-gw-controlplane -- \
