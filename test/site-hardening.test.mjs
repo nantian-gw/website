@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
+import { CHART_DEFAULTS } from "../scripts/check-chart-defaults.mjs";
+
 const root = new URL("../", import.meta.url);
 const rootPath = fileURLToPath(root);
 const astroBinPath = fileURLToPath(new URL("./node_modules/astro/bin/astro.mjs", root));
@@ -459,25 +461,30 @@ const dashboardHelmDocPaths = [
 ];
 
 const dashboardChartKeys = new Set([
-  "dashboard",
   "dashboard.enabled",
   "dashboard.replicas",
   "dashboard.authSecret",
   "dashboard.authExistingSecret",
+  "dashboard.enableHSTS",
   "dashboard.serviceAccount.create",
   "dashboard.serviceAccount.name",
   "dashboard.serviceAccount.automountServiceAccountToken",
   "dashboard.image.repository",
   "dashboard.image.tag",
   "dashboard.image.pullPolicy",
+  "dashboard.podSecurityContext",
   "dashboard.resources",
   "dashboard.nodeSelector",
   "dashboard.tolerations",
   "dashboard.affinity",
   "dashboard.ingress.enabled",
   "dashboard.ingress.className",
+  "dashboard.ingress.annotations",
   "dashboard.ingress.host",
+  "dashboard.ingress.namespace",
   "dashboard.ingress.tls",
+  "dashboard.ingress.tls.secretName",
+  "dashboard.ingress.fromNamespaces",
 ]);
 
 function yamlSnippetEntries(snippet) {
@@ -505,16 +512,18 @@ test("dashboard docs match the Helm chart dashboard values and Ingress shape", (
     const byKey = new Map(entries.map((entry) => [entry.key, entry.value]));
 
     for (const entry of entries) {
-      const supported = [...dashboardChartKeys].some(
-        (key) => key === entry.key || key.startsWith(`${entry.key}.`) || entry.key.startsWith(`${key}.`),
-      );
+      const supported = dashboardChartKeys.has(entry.key) || [...dashboardChartKeys].some((key) => key.startsWith(`${entry.key}.`));
       assert.ok(supported, `${path} documents unsupported dashboard Helm key ${entry.key}`);
     }
 
     assert.ok(byKey.has("dashboard.serviceAccount.create"), `${path} should document dashboard.serviceAccount.create`);
     assert.equal(byKey.get("dashboard.replicas"), "2");
     assert.equal(byKey.get("dashboard.image.repository"), "nantian-gw/dashboard");
-    assert.match(byKey.get("dashboard.image.tag") ?? "", /^"?[^\s"]+"?$/, "dashboard.image.tag is a non-empty string");
+    assert.equal(
+      byKey.get("dashboard.image.tag")?.replace(/^["']|["']$/g, ""),
+      CHART_DEFAULTS.componentTags.dashboard,
+      "dashboard.image.tag matches the pinned chart default",
+    );
     assert.equal(byKey.get("dashboard.ingress.host"), "dashboard.nantian.example.com");
     assert.match(byKey.get("dashboard.ingress.host") ?? "", /^[A-Za-z0-9.-]+$/, "dashboard.ingress.host is a string");
     assert.match(doc, /networkPolicies\.enabled/);
