@@ -14,27 +14,25 @@ The dashboard is enabled by default in the Helm chart. These values control its 
 ```yaml
 dashboard:
   enabled: true
-  replicas: 1
+  replicas: 2
   authSecret: ""
   authExistingSecret: ""
   serviceAccount:
+    create: true
     name: ""
-    annotations: {}
+    automountServiceAccountToken: false
   image:
-    repository: nantian/dashboard
-    tag: ""
+    repository: nantian-gw/dashboard
+    tag: v2026.08.0-alpha.1
     pullPolicy: IfNotPresent
   resources: {}
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  podAnnotations: {}
-  networkPolicy:
-    enabled: false
   ingress:
     enabled: false
     className: ""
-    hosts: []
+    host: ""
     tls: []
 ```
 
@@ -43,7 +41,7 @@ dashboard:
 | Value | Default | Description |
 |-------|---------|-------------|
 | `dashboard.enabled` | `true` | Toggles the dashboard Deployment and Service. |
-| `dashboard.replicas` | `1` | Number of dashboard pod replicas. More than one is rarely useful since the dashboard is stateless and the admin API it queries runs on the control plane. |
+| `dashboard.replicas` | `2` | Number of dashboard pod replicas. The dashboard is stateless; raise this for high availability. |
 | `dashboard.serviceAccount.name` | `""` | Custom service account name. When empty, the chart generates one from the release name. |
 
 ## Accessing the Dashboard
@@ -60,22 +58,21 @@ Then open `http://localhost:3000` in your browser.
 
 **Ingress for cluster access:**
 
-To expose the dashboard through an Ingress, set `dashboard.ingress.enabled: true` and configure `hosts` and `tls`:
+To expose the dashboard through an Ingress, set `dashboard.ingress.enabled: true` and configure `host` and `tls`:
 
 ```yaml
 dashboard:
   ingress:
     enabled: true
     className: nginx
-    hosts:
-      - dashboard.nantian.example.com
+    host: dashboard.nantian.example.com
     tls:
       - hosts:
           - dashboard.nantian.example.com
         secretName: dashboard-tls
 ```
 
-The dashboard doesn't serve HTTPS on its own: terminate TLS at the Ingress layer.
+`dashboard.ingress.host` is a single hostname string; `dashboard.ingress.tls` is a list. The dashboard doesn't serve HTTPS on its own: terminate TLS at the Ingress layer.
 
 ## Authentication
 
@@ -146,7 +143,7 @@ See the [Admin API](/architecture/admin-api) reference for the endpoints the das
 
 ## NetworkPolicy
 
-When `dashboard.networkPolicy.enabled` is `true`, the chart creates a Kubernetes NetworkPolicy that allows the dashboard pod to reach the control plane admin API. Customize this if your cluster has additional network restrictions.
+When `networkPolicies.enabled` is `true` (the default), the chart creates Kubernetes NetworkPolicies for its components, including one that allows the dashboard pod to reach the control plane admin API. Set `networkPolicies.enabled: false` to disable them, and `networkPolicies.egress.enabled: true` to also restrict dashboard egress traffic. Customize this if your cluster has additional network restrictions.
 
 ## Using the Dashboard
 
