@@ -143,7 +143,7 @@ curl http://<controlplane>:18081/v1/dataplanes/<node_id>/summary
 
 ### 控制面快照构建失败
 
-**症状**：`/v1/summary` 中的 `generatedAt` 时间戳长时间未更新，或 `nantian_gateway_controlplane_build_failures` 指标增长。
+**症状**：`/v1/summary` 中的 `generatedAt` 时间戳长时间未更新，或 `nantian_gateway_snapshot_build_failures_total` 指标增长。
 
 **排查步骤**：
 

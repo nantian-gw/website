@@ -16,7 +16,7 @@ Nantian Gateway 的告警规则覆盖控制面和数据面的关键健康指标�
 
 ```yaml
 - alert: NantianDataplaneDown
-  expr: nantian_gateway_dataplane_not_ready_replicas > 0
+  expr: count by (namespace) (nantian_gw_dataplane_ready == 0) > 0
   for: 5m
   labels:
     severity: critical
@@ -25,13 +25,13 @@ Nantian Gateway 的告警规则覆盖控制面和数据面的关键健康指标�
     description: "命名空间 {{ $labels.namespace }} 中有 {{ $value }} 个数据面 Pod 未就绪，持续超过 5 分钟。"
 ```
 
-当 `nantian_gateway_dataplane_not_ready_replicas` 大于 0 且持续 5 分钟时触发。这个指标来自 Recording Rule，通过 `nantian_gateway_dataplane_runtime_supervisor_http_states == 0` 计算。
+当 `count by (namespace) (nantian_gw_dataplane_ready == 0)` 大于 0（即存在未就绪的数据面 Pod）且持续 5 分钟时触发。请独立抓取每个数据面 Pod，以获得完整的就绪状态视图。
 
 #### 数据面副本不足
 
 ```yaml
 - alert: NantianDataplaneInsufficientReplicas
-  expr: nantian_gateway_dataplane_targets < 2
+  expr: (count(nantian_gw_dataplane_ready) < 2) or absent(nantian_gw_dataplane_ready)
   for: 5m
   labels:
     severity: warning
@@ -45,9 +45,9 @@ Nantian Gateway 的告警规则覆盖控制面和数据面的关键健康指标�
 ```yaml
 - alert: NantianDataplaneHigh5xxRate
   expr: |
-    sum(rate(nantian_gateway_dataplane_traffic_response_flags_total{flag!="none"}[5m]))
+    sum(rate(nantian_gw_dataplane_traffic_status_5xx_total[5m]))
     /
-    sum(rate(nantian_gateway_dataplane_traffic_request_events_total[5m]))
+    sum(rate(nantian_gw_dataplane_traffic_request_events_total[5m]))
     > 0.05
   for: 5m
   labels:
@@ -65,15 +65,15 @@ Nantian Gateway 的告警规则覆盖控制面和数据面的关键健康指标�
 - alert: NantianDataplaneHighLatency
   expr: |
     histogram_quantile(0.99,
-      sum(rate(nantian_gateway_dataplane_traffic_response_duration_seconds_bucket[5m]))
+      sum(rate(nantian_gw_dataplane_traffic_request_latency_ms_bucket[5m]))
       by (le)
-    ) > 1
+    ) > 1000
   for: 10m
   labels:
     severity: warning
   annotations:
-    summary: "数据面 P99 延迟超过 1 秒"
-    description: "P99 延迟为 {{ $value }} 秒，持续超过 10 分钟。"
+    summary: "数据面 P99 延迟超过 1000 毫秒"
+    description: "P99 延迟为 {{ $value }} 毫秒，持续超过 10 分钟。"
 ```
 
 #### CPU 限流
@@ -113,7 +113,7 @@ CPU 限流比例由 Recording Rule 计算，使用 `container_cpu_cfs_throttled_
 
 ```yaml
 - alert: NantianNoReadyDataplanes
-  expr: nantian_gateway_dataplane_ready_replicas == 0
+  expr: (sum(nantian_gw_dataplane_ready) == 0) or absent(nantian_gw_dataplane_ready)
   for: 1m
   labels:
     severity: critical
@@ -128,13 +128,13 @@ CPU 限流比例由 Recording Rule 计算，使用 `container_cpu_cfs_throttled_
 
 ```yaml
 - alert: NantianBackendUnhealthy
-  expr: nantian_gateway_dataplane_runtime_endpoint_health == 0
+  expr: nantian_gw_dataplane_endpoint_active_unhealthy_current > 0 or nantian_gw_dataplane_endpoint_passive_ejected_current > 0
   for: 2m
   labels:
     severity: warning
   annotations:
     summary: "Nantian Gateway 后端端点不健康"
-    description: "后端端点 {{ $labels.endpoint }} 健康检查失败。请检查后端服务状态。"
+    description: "存在被标记为不健康或被摘除的后端端点。请检查后端服务健康状态和数据面日志。"
 ```
 
 ## 控制面告警
@@ -145,7 +145,7 @@ CPU 限流比例由 Recording Rule 计算，使用 `container_cpu_cfs_throttled_
 
 ```yaml
 - alert: NantianControlplaneBuildFailure
-  expr: increase(nantian_gateway_controlplane_build_failures[5m]) > 0
+  expr: increase(nantian_gateway_snapshot_build_failures_total[5m]) > 0
   for: 5m
   labels:
     severity: critical
@@ -203,7 +203,7 @@ CPU 限流比例由 Recording Rule 计算，使用 `container_cpu_cfs_throttled_
 
 ```yaml
 - alert: NantianNoRecentSnapshot
-  expr: rate(nantian_gateway_controlplane_published_total[10m]) == 0
+  expr: rate(nantian_gateway_snapshot_published_total[10m]) == 0
   for: 10m
   labels:
     severity: warning
@@ -220,7 +220,7 @@ CPU 限流比例由 Recording Rule 计算，使用 `container_cpu_cfs_throttled_
 - alert: NantianSlowSnapshotBuild
   expr: |
     histogram_quantile(0.99,
-      sum(rate(nantian_gateway_controlplane_snapshot_build_duration_seconds_bucket[5m]))
+      sum(rate(nantian_gateway_snapshot_build_duration_seconds_bucket[5m]))
       by (le)
     ) > 10
   for: 5m

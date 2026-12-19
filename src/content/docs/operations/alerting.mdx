@@ -158,7 +158,7 @@ groups:
   - name: nantian-dataplane
     rules:
       - alert: NantianDataplaneNotReady
-        expr: nantian_gateway_dataplane_not_ready_replicas > 0
+        expr: count(nantian_gw_dataplane_ready == 0) > 0
         for: 5m
         labels:
           severity: critical
@@ -173,7 +173,7 @@ Alert when no data plane instances are ready. This means no traffic can be serve
 
 ```yaml
       - alert: NantianNoReadyDataplanes
-        expr: nantian_gateway_dataplane_ready_replicas == 0
+        expr: (sum(nantian_gw_dataplane_ready) == 0) or absent(nantian_gw_dataplane_ready)
         for: 1m
         labels:
           severity: critical
@@ -189,9 +189,9 @@ Alert when the data plane error rate exceeds a threshold.
 ```yaml
       - alert: NantianHighErrorRate
         expr: |
-          sum(rate(nantian_gateway_dataplane_http_responses_total{status_code=~"5.."}[5m]))
+          sum(rate(nantian_gw_dataplane_traffic_status_5xx_total[5m]))
           /
-          sum(rate(nantian_gateway_dataplane_http_responses_total[5m]))
+          sum(rate(nantian_gw_dataplane_traffic_request_events_total[5m]))
           > 0.05
         for: 5m
         labels:
@@ -209,14 +209,14 @@ Alert when P99 request latency exceeds a threshold.
       - alert: NantianHighLatency
         expr: |
           histogram_quantile(0.99,
-            sum(rate(nantian_gateway_dataplane_http_request_duration_seconds_bucket[5m])) by (le)
-          ) > 2
+            sum by (le) (rate(nantian_gw_dataplane_traffic_request_latency_ms_bucket[5m]))
+          ) > 1000
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "Nantian Gateway data plane latency is high"
-          description: "P99 request latency is above 2 seconds ({{ $value }}s). Check backend response times and data plane resource usage."
+          description: "P99 request latency is above 1000 ms ({{ $value }}ms). Check backend response times and data plane resource usage."
 ```
 
 ### Backend health degradation
@@ -225,13 +225,13 @@ Alert when backend endpoints are unhealthy.
 
 ```yaml
       - alert: NantianBackendUnhealthy
-        expr: nantian_gateway_dataplane_backend_health_status == 0
+        expr: nantian_gw_dataplane_endpoint_active_unhealthy_current > 0 or nantian_gw_dataplane_endpoint_passive_ejected_current > 0
         for: 2m
         labels:
           severity: warning
         annotations:
           summary: "Nantian Gateway backend endpoint is unhealthy"
-          description: "Backend {{ $labels.backend }} endpoint {{ $labels.endpoint }} is unhealthy. Check the backend service status."
+          description: "One or more backend endpoints are marked unhealthy or ejected. Check backend health and data plane logs."
 ```
 
 ### CPU throttling

@@ -81,7 +81,7 @@ The snapshot store (`gateway/internal/ir/store.go`) is the central distribution 
 
 When the translator publishes a new snapshot, the store replaces the current snapshot and fans it out to all subscribers. If a subscriber is still processing the previous snapshot, the store coalesces the pending snapshot, replacing the old one with the new one. This prevents backpressure from a slow data plane from blocking the translator.
 
-The store exposes hooks for metrics collection. The `OnSubscriberQueueReplace` hook increments the `nantian_gateway_controlplane_xds_snapshot_fanout_coalesced_total` counter when a pending snapshot is replaced.
+The store exposes hooks for metrics collection. The `OnSubscriberQueueReplace` hook increments the `nantian_gw_controlplane_snapshot_coalesced_total` counter when a pending snapshot is replaced.
 
 ## gRPC xDS server
 

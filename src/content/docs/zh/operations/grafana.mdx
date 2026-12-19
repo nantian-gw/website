@@ -2,7 +2,7 @@
 title: Grafana 仪表盘
 ---
 
-Nantian Gateway 提供了一个预构建的 Grafana 仪表盘模板，位于 `deploy/observability/grafana/pingora-gateway-observability-dashboard.json`。仪表盘 UID 为 `nantian-gw-obsv`，覆盖控制面和数据面的关键指标。
+Nantian Gateway 提供了一个预构建的 Grafana 仪表盘模板，位于 `deploy/observability/grafana/pingora-gateway-observability-dashboard.json`。仪表盘 UID 为 `nantian-gw-obsv`，覆盖控制面和数据面的关键指标。数据面面板目前使用旧前缀 `nantian_gateway_dataplane_*` 指标名；规范别名 `nantian_gw_dataplane_*` 也同时暴露，可用于新查询。
 
 ## 导入仪表盘
 
@@ -173,13 +173,13 @@ sum(count(nantian_gateway_dataplane_ready{namespace="$namespace"}))
 sum by (pod) (rate(nantian_gateway_dataplane_traffic_request_events_total{namespace="$namespace"}[5m]))
 
 # P99 延迟
-histogram_quantile(0.99, sum(rate(nantian_gateway_dataplane_traffic_response_duration_seconds_bucket{namespace="$namespace"}[5m])) by (le))
+histogram_quantile(0.99, sum(rate(nantian_gateway_dataplane_traffic_request_latency_ms_bucket{namespace="$namespace"}[5m])) by (le))
 
 # 5xx 错误率
 sum(rate(nantian_gateway_dataplane_traffic_response_flags_total{namespace="$namespace",flag!="none"}[5m])) / sum(rate(nantian_gateway_dataplane_traffic_request_events_total{namespace="$namespace"}[5m]))
 
 # 控制面快照构建成功率
-nantian_gateway_controlplane_builds_total - nantian_gateway_controlplane_build_failures
+nantian_gateway_snapshot_builds_total - nantian_gateway_snapshot_build_failures_total
 ```
 
 :::tip

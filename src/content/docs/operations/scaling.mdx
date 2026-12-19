@@ -146,7 +146,7 @@ spec:
     metadata:
       serverAddress: http://prometheus-operated.monitoring:9090
       metricName: http_requests_per_second
-      query: rate(nantian_gw_dataplane_http_requests_total[1m])
+      query: rate(nantian_gw_dataplane_traffic_request_events_total[1m])
       threshold: "5000"
 ```
 
