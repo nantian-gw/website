@@ -140,3 +140,71 @@ test("existing Accept in Vary is not duplicated", async () => {
 
   assert.equal(response.headers.get("Vary"), "accept");
 });
+
+test("Vary: * is preserved as-is", async () => {
+  const env = {
+    ASSETS: {
+      async fetch() {
+        return new Response("html", {
+          status: 200,
+          headers: { "Content-Type": "text/html", "Vary": "*" },
+        });
+      },
+    },
+  };
+  const request = new Request("https://nantian.example/concepts/", {
+    headers: { Accept: "text/html" },
+  });
+  const response = await worker.fetch(request, env);
+
+  assert.equal(response.headers.get("Vary"), "*");
+});
+
+test("lower markdown q than HTML q serves HTML", async () => {
+  const { response, requests } = await requestWorker(
+    "/concepts/",
+    "text/markdown;q=0.1, text/html;q=1",
+  );
+
+  assert.equal(response.headers.get("Content-Type"), "text/html; charset=utf-8");
+  assert.deepEqual(requests, ["/concepts/"]);
+});
+
+test("markdown q at least as high as HTML q serves markdown", async () => {
+  const { response, requests } = await requestWorker(
+    "/concepts/",
+    "text/markdown;q=0.8, text/html;q=0.8",
+  );
+
+  assert.equal(response.headers.get("Content-Type"), "text/markdown; charset=utf-8");
+  assert.deepEqual(requests, ["/concepts.md"]);
+});
+
+test("malformed markdown q value serves HTML", async () => {
+  const { response, requests } = await requestWorker("/concepts/", "text/markdown;q=abc");
+
+  assert.equal(response.headers.get("Content-Type"), "text/html; charset=utf-8");
+  assert.deepEqual(requests, ["/concepts/"]);
+});
+
+test("non-HTML assets do not receive Vary: Accept", async () => {
+  const env = {
+    ASSETS: {
+      async fetch() {
+        return new Response("console.log(1);", {
+          status: 200,
+          headers: {
+            "Content-Type": "application/javascript",
+            "Vary": "Accept-Encoding",
+          },
+        });
+      },
+    },
+  };
+  const request = new Request("https://nantian.example/_astro/app.js", {
+    headers: { Accept: "*/*" },
+  });
+  const response = await worker.fetch(request, env);
+
+  assert.equal(response.headers.get("Vary"), "Accept-Encoding");
+});

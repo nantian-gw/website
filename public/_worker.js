@@ -21,24 +21,42 @@ const SECURITY_HEADERS = {
     "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: https:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; media-src 'none'; upgrade-insecure-requests",
 };
 
+function parseQuality(param) {
+  const separator = param.indexOf("=");
+  if (separator === -1) return null;
+  const key = param.slice(0, separator).trim().toLowerCase();
+  if (key !== "q") return null;
+  const value = param.slice(separator + 1).trim();
+  if (!/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(value)) return 0;
+  return Number(value);
+}
+
 function acceptsMarkdown(acceptHeader) {
   if (!acceptHeader) return false;
 
-  return acceptHeader.split(",").some((entry) => {
-    const [range, ...params] = entry.split(";").map((part) => part.trim());
-    if (range.toLowerCase() !== "text/markdown") return false;
+  let markdownQuality = 0;
+  let htmlQuality = 0;
+  let hasMarkdownRange = false;
 
-    let q = 1;
+  for (const entry of acceptHeader.split(",")) {
+    const [rawRange, ...params] = entry.split(";").map((part) => part.trim());
+    if (!rawRange) continue;
+    const range = rawRange.toLowerCase();
+    let quality = 1;
     for (const param of params) {
-      const separator = param.indexOf("=");
-      if (separator === -1) continue;
-      const key = param.slice(0, separator).trim().toLowerCase();
-      if (key !== "q") continue;
-      const value = Number.parseFloat(param.slice(separator + 1).trim());
-      if (!Number.isNaN(value)) q = value;
+      const parsed = parseQuality(param);
+      if (parsed !== null) quality = parsed;
     }
-    return q > 0;
-  });
+
+    if (range === "text/markdown") {
+      hasMarkdownRange = true;
+      markdownQuality = Math.max(markdownQuality, quality);
+    } else if (range === "text/html" || range === "text/*" || range === "*/*") {
+      htmlQuality = Math.max(htmlQuality, quality);
+    }
+  }
+
+  return hasMarkdownRange && markdownQuality > 0 && markdownQuality >= htmlQuality;
 }
 
 function appendVary(headers, headerName = "Accept") {
@@ -52,6 +70,7 @@ function appendVary(headers, headerName = "Accept") {
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
+  if (values.includes("*")) return;
   if (!values.some((value) => value.toLowerCase() === headerName.toLowerCase())) {
     values.push(headerName);
   }
@@ -60,7 +79,9 @@ function appendVary(headers, headerName = "Accept") {
 
 function withVaryAccept(response) {
   const headers = new Headers(response.headers);
-  appendVary(headers);
+  if (/^text\/html\b/i.test(headers.get("Content-Type") || "")) {
+    appendVary(headers);
+  }
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
