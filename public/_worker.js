@@ -11,6 +11,7 @@
  *   /zh/concepts/             → /zh/concepts.md
  */
 
+// Keep in sync with public/_headers, the source of truth for static asset security headers.
 const SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
@@ -37,6 +38,7 @@ function acceptsMarkdown(acceptHeader) {
   let markdownQuality = 0;
   let htmlQuality = 0;
   let hasMarkdownRange = false;
+  let markdownExcluded = false;
 
   for (const entry of acceptHeader.split(",")) {
     const [rawRange, ...params] = entry.split(";").map((part) => part.trim());
@@ -50,13 +52,14 @@ function acceptsMarkdown(acceptHeader) {
 
     if (range === "text/markdown") {
       hasMarkdownRange = true;
+      if (quality === 0) markdownExcluded = true;
       markdownQuality = Math.max(markdownQuality, quality);
     } else if (range === "text/html" || range === "text/*" || range === "*/*") {
       htmlQuality = Math.max(htmlQuality, quality);
     }
   }
 
-  return hasMarkdownRange && markdownQuality > 0 && markdownQuality >= htmlQuality;
+  return hasMarkdownRange && !markdownExcluded && markdownQuality > 0 && markdownQuality >= htmlQuality;
 }
 
 function appendVary(headers, headerName = "Accept") {
@@ -78,10 +81,11 @@ function appendVary(headers, headerName = "Accept") {
 }
 
 function withVaryAccept(response) {
-  const headers = new Headers(response.headers);
-  if (/^text\/html\b/i.test(headers.get("Content-Type") || "")) {
-    appendVary(headers);
+  if (!/^text\/html\b/i.test(response.headers.get("Content-Type") || "")) {
+    return response;
   }
+  const headers = new Headers(response.headers);
+  appendVary(headers);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -92,14 +96,13 @@ function withVaryAccept(response) {
 export default {
   async fetch(request, env) {
     const accept = request.headers.get("Accept") || "";
-
-    // Only intercept markdown-requesting clients
-    if (!acceptsMarkdown(accept)) {
-      return withVaryAccept(await env.ASSETS.fetch(request));
-    }
-
     const url = new URL(request.url);
     let path = url.pathname;
+
+    // Only intercept markdown-requesting clients, and never rewrite direct .md paths
+    if (!acceptsMarkdown(accept) || path.toLowerCase().endsWith(".md")) {
+      return withVaryAccept(await env.ASSETS.fetch(request));
+    }
 
     // Strip trailing slash
     if (path.endsWith("/")) {

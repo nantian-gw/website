@@ -16,6 +16,7 @@ function expectedSecurityHeaders() {
     const separator = trimmed.indexOf(":");
     headers[trimmed.slice(0, separator)] = trimmed.slice(separator + 1).trim();
   }
+  assert.ok(Object.keys(headers).length > 0, "public/_headers wildcard block parsed no headers");
   return headers;
 }
 
@@ -182,6 +183,24 @@ test("markdown q at least as high as HTML q serves markdown", async () => {
 
 test("malformed markdown q value serves HTML", async () => {
   const { response, requests } = await requestWorker("/concepts/", "text/markdown;q=abc");
+
+  assert.equal(response.headers.get("Content-Type"), "text/html; charset=utf-8");
+  assert.deepEqual(requests, ["/concepts/"]);
+});
+
+test("direct .md path is not rewritten to .md.md", async () => {
+  const { response, requests } = await requestWorker("/concepts.md", "text/markdown");
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "text/plain");
+  assert.deepEqual(requests, ["/concepts.md"]);
+});
+
+test("duplicate markdown range with explicit q=0 exclusion serves HTML", async () => {
+  const { response, requests } = await requestWorker(
+    "/concepts/",
+    "text/markdown;q=0, text/markdown;q=0.5",
+  );
 
   assert.equal(response.headers.get("Content-Type"), "text/html; charset=utf-8");
   assert.deepEqual(requests, ["/concepts/"]);
