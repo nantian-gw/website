@@ -108,7 +108,7 @@ Snapshot Store（`gateway/internal/ir/store.go`）是控制面内部的配置分
 
 每次翻译完成后，Translator 将新快照发布到 Store，Store 将当前快照替换并分发给所有订阅者。如果某个订阅者仍在处理上一个快照，Store 会合并待处理快照，用新的替换旧的。这防止了慢速数据面产生的背压阻塞 Translator。
 
-Store 还暴露了用于指标收集的钩子。`OnSubscriberQueueReplace` 钩子在待处理快照被替换时递增 `nantian_gateway_controlplane_xds_snapshot_fanout_coalesced_total` 计数器。
+Store 还暴露了用于指标收集的钩子。`OnSubscriberQueueReplace` 钩子在待处理快照被替换时递增 `nantian_gw_controlplane_snapshot_coalesced_total` 计数器。
 
 ## gRPC xDS 服务器
 

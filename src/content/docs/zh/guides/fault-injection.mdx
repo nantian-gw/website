@@ -67,7 +67,7 @@ spec:
 
 # 3. 发送流量并观察
 # 超过阈值后熔断器应跳闸
-# 指标: nantian_gw_dataplane_circuit_breaker_open_total
+# 指标: nantian_gw_dataplane_http_circuit_breaker_rejected_total
 ```
 
 ### 重试逻辑测试
@@ -83,7 +83,7 @@ spec:
 
 # 3. 观察
 # 成功的响应表明重试已处理中断
-# 追踪 nantian_gw_dataplane_retry_attempts_total
+# 追踪 nantian_gw_dataplane_traffic_retry_attempts_total
 ```
 
 ### 超时处理
@@ -118,8 +118,8 @@ spec:
 
 | 指标 | 描述 |
 |--------|-------------|
-| `nantian_gw_dataplane_fault_injection_delays_total` | 注入的延迟次数 |
-| `nantian_gw_dataplane_fault_injection_aborts_total` | 注入的中断次数 |
+| `nantian_gw_dataplane_traffic_response_flags_total` | 受影响路由上观测到的响应标志 |
+| `nantian_gw_dataplane_http_circuit_breaker_rejected_total` | 熔断器打开时被拒绝的请求数 |
 
 结合[熔断器](/zh/guides/circuit-breaker/)和[重试策略](/zh/guides/retry/)指南，构建完整的弹性测试框架。
 

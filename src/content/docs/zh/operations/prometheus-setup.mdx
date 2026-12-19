@@ -80,3 +80,29 @@ kubectl get podmonitor -n nantian-gw
 ```
 
 在 Prometheus UI 中，确认 `nantian-gw-controlplane` 和 `nantian-gw-dataplane` 这两个目标都出现在 **Status > Targets** 下，且状态为 `UP`。
+
+## Recording Rules
+
+Recording Rules 用于预计算仪表盘和告警常用的表达式。示例：
+
+```yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nantian-gw-recording
+  namespace: monitoring
+  labels:
+    role: alert-rules
+spec:
+  groups:
+    - name: nantian-gw
+      rules:
+        - record: nantian:http_requests:rate5m
+          expr: rate(nantian_gw_dataplane_traffic_request_events_total[5m])
+        - record: nantian:http_errors:rate5m
+          expr: rate(nantian_gw_dataplane_traffic_status_5xx_total[5m])
+        - record: nantian:error_ratio
+          expr: nantian:http_errors:rate5m / nantian:http_requests:rate5m
+```
+
+更多数据面 Recording Rules 见[指标参考](/zh/operations/metrics/)。

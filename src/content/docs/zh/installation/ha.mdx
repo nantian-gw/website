@@ -174,7 +174,7 @@ leaderElection:
 
 ## 健康检查
 
-主备选举的状态可以通过控制面 metrics 端口查看。Prometheus 指标 `nantian_leader_election_is_leader` 显示当前实例是不是 Leader。
+主备选举的状态可以通过 Kubernetes Lease（`kubectl get lease`）查看。
 
 ```bash
 # 查控制面当前 Leader

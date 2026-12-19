@@ -67,7 +67,7 @@ Inject 5-second delays on 30% of requests and verify the circuit breaker opens:
 
 # 3. Send traffic and observe
 # The circuit breaker should trip after exceeding the threshold
-# Metrics: nantian_gw_dataplane_circuit_breaker_open_total
+# Metrics: nantian_gw_dataplane_http_circuit_breaker_rejected_total
 ```
 
 ### Retry Logic Testing
@@ -83,7 +83,7 @@ Abort 50% of requests and verify retries succeed:
 
 # 3. Observe
 # Successful responses indicate retries handled the aborts
-# Track nantian_gw_dataplane_retry_attempts_total
+# Track nantian_gw_dataplane_traffic_retry_attempts_total
 ```
 
 ### Timeout Handling
@@ -118,8 +118,8 @@ Track fault injection behavior through metrics:
 
 | Metric | Description |
 |--------|-------------|
-| `nantian_gw_dataplane_fault_injection_delays_total` | Number of injected delays |
-| `nantian_gw_dataplane_fault_injection_aborts_total` | Number of injected aborts |
+| `nantian_gw_dataplane_traffic_response_flags_total` | Response flags observed on affected routes |
+| `nantian_gw_dataplane_http_circuit_breaker_rejected_total` | Requests rejected when the circuit breaker is open |
 
 Combine with [Circuit Breaker](/guides/circuit-breaker/) and [Retry Policies](/guides/retry/) guides to build a complete resilience testing framework.
 

@@ -3,7 +3,7 @@ title: Grafana Dashboard
 description: "Set up Grafana dashboards for Nantian Gateway: pre-built JSON dashboards for control plane, data plane, and AI gateway metrics visualization."
 ---
 
-Nantian Gateway ships with a pre-built Grafana dashboard at `deploy/observability/grafana/pingora-gateway-observability-dashboard.json`. The dashboard provides a comprehensive view of both control plane and data plane health, performance, and resource utilization.
+Nantian Gateway ships with a pre-built Grafana dashboard at `deploy/observability/grafana/pingora-gateway-observability-dashboard.json`. The dashboard provides a comprehensive view of both control plane and data plane health, performance, and resource utilization. Data plane panels query the canonical `nantian_gw_dataplane_*` metric families (aliases of the legacy `nantian_gateway_dataplane_*` names).
 
 ## Importing the dashboard
 
@@ -84,12 +84,13 @@ Panels covering proxy performance and backend health:
 
 | Panel | Key metrics |
 |-------|-------------|
-| HTTP request rate | `nantian_gateway_dataplane_http_requests_total` by listener and route |
-| Request latency | `nantian_gateway_dataplane_http_request_duration_seconds` |
-| Backend connections | `nantian_gateway_dataplane_backend_connections_active` |
-| Backend health | `nantian_gateway_dataplane_backend_health_status` |
-| Connection errors | `nantian_gateway_dataplane_backend_connection_errors_total` |
-| Response status distribution | `nantian_gateway_dataplane_http_responses_total` by status code |
+| Request rate | `nantian_gateway_dataplane_traffic_request_events_total` |
+| Request latency | `nantian_gateway_dataplane_traffic_request_latency_ms` (milliseconds) |
+| Response status distribution | `nantian_gateway_dataplane_traffic_status_5xx_total`, `nantian_gateway_dataplane_traffic_status_other_total` |
+| Response flags | `nantian_gateway_dataplane_traffic_response_flags_total` by `flag` |
+| Upstream pool | `nantian_gateway_dataplane_traffic_upstream_pool_hits_total`, `nantian_gateway_dataplane_traffic_upstream_pool_misses_total` |
+| Retries | `nantian_gateway_dataplane_traffic_retry_attempts_total` |
+| Backend endpoint health | `nantian_gateway_dataplane_endpoint_active_unhealthy_current`, `nantian_gateway_dataplane_endpoint_passive_ejected_current` |
 
 ### Resources
 

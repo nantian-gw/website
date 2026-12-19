@@ -2,173 +2,165 @@
 title: 指标参考
 ---
 
-Nantian Gateway 的控制面和数据面各自暴露 Prometheus 指标。本文档列出所有关键指标及其含义。
+本页列出 Nantian Gateway 暴露的 Prometheus 指标。控制面指标默认在 `:18082` 提供，数据面指标通过数据面 Admin API 提供。
+
+控制面指标使用 `nantian_gateway_*` 前缀，同时也暴露规范的 `nantian_gw_controlplane_*` 别名：`nantian_gateway_snapshot_*` 映射为 `nantian_gw_controlplane_snapshot_*`，`nantian_gateway_controlplane_*` 映射为 `nantian_gw_controlplane_*`，`nantian_gateway_build_info` 映射为 `nantian_gw_controlplane_build_info`。数据面指标使用 `nantian_gateway_dataplane_*` 前缀，Admin 端点会为每个数据面指标族同时输出规范的 `nantian_gw_dataplane_*` 别名。`nantian_gw_controlplane_snapshot_coalesced_total` 仅以规范名称暴露。
+
+下表列出控制面旧前缀名称；数据面表中列出的每个指标族也同时以 `nantian_gw_dataplane_<后缀>` 暴露。
 
 ## 控制面指标
 
-控制面指标在 `/metrics` 端点暴露，可通过 `nantian-gw-controlplane-metrics` Service 访问。
+### 快照翻译
 
-### 翻译与发布
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_snapshot_builds_total` | Counter | | 快照重建尝试总次数 |
+| `nantian_gateway_snapshot_build_failures_total` | Counter | | 快照重建失败总次数 |
+| `nantian_gateway_snapshot_published_total` | Counter | | 成功发布的快照总数 |
+| `nantian_gateway_snapshot_last_build_success` | Gauge | | 最近一次构建是否成功（1=成功，0=失败） |
+| `nantian_gateway_snapshot_build_duration_seconds` | Histogram | | 快照构建耗时（包括失败） |
+| `nantian_gateway_snapshot_resource_count` | Histogram | `resource` | 成功构建的快照中各类资源的数量分布 |
+| `nantian_gateway_snapshot_listener_attached_routes` | Histogram | | 每个监听器附加的路由扇出数量 |
 
-| 指标名 | 类型 | 说明 |
-| --- | --- | --- |
-| `nantian_gateway_controlplane_builds_total` | Counter | 快照构建次数 |
-| `nantian_gateway_controlplane_build_failures` | Counter | 快照构建失败次数 |
-| `nantian_gateway_controlplane_published_total` | Counter | 快照发布（推送到数据面）次数 |
-| `nantian_gateway_controlplane_last_build_success` | Gauge | 最近一次构建是否成功（1=成功，0=失败） |
-| `nantian_gateway_controlplane_snapshot_build_duration_seconds` | Histogram | 快照构建耗时 |
-| `nantian_gateway_controlplane_snapshot_resource_count` | HistogramVec | 快照中各类资源的数量分布 |
-
-`snapshot_resource_count` 的 `resource` 标签可选值包括：`Gateway`、`HTTPRoute`、`GRPCRoute`、`TCPRoute`、`Service`、`EndpointSlice`、`Secret`、`AIService`、`TokenPolicy`、`WasmPlugin`。
-
-### xDS 流状态
-
-| 指标名 | 类型 | 说明 |
-| --- | --- | --- |
-| `nantian_gateway_controlplane_xds_snapshot_fanout_coalesced_total` | Counter | 合并的快照推送次数 |
-| `nantian_gateway_controlplane_xds_stream_terminations_total` | CounterVec | xDS 流终止次数，按原因分类 |
-| `nantian_gateway_controlplane_xds_status_report_rejections_total` | CounterVec | 状态报告拒绝次数，按原因分类 |
-| `nantian_gateway_controlplane_xds_snapshot_send_duration_seconds` | Histogram | 快照推送耗时 |
-| `nantian_gateway_controlplane_xds_snapshot_send_timeouts_total` | Counter | 快照推送超时次数 |
-| `nantian_gateway_controlplane_xds_snapshot_ack_timeouts_total` | Counter | 等待数据面 ACK 超时次数 |
-| `nantian_gateway_controlplane_xds_publish_ack_lag_seconds` | Histogram | 从发布到收到 ACK 的延迟 |
-| `nantian_gateway_controlplane_xds_publish_nack_lag_seconds` | Histogram | 从发布到收到 NACK 的延迟 |
-
-流终止原因（`reason` 标签）：`shutdown`、`client_disconnect`、`stream_error`、`send_timeout`、`ack_timeout`、`superseded`、`invalid_request`、`other`。
-
-状态报告拒绝原因（`reason` 标签）：`shutdown`、`invalid_request`、`unknown_node`、`other`。
-
-### 节点状态
-
-| 指标名 | 类型 | 说明 |
-| --- | --- | --- |
-| `nantian_gateway_controlplane_node_status_persist_queue_depth` | Gauge | 节点状态持久化队列深度 |
-| `nantian_gateway_controlplane_node_status_persist_pending_nodes` | Gauge | 待持久化的节点数量 |
-| `nantian_gateway_controlplane_node_status_persist_enqueued_total` | Counter | 入队的事件总数 |
-| `nantian_gateway_controlplane_node_status_persist_dropped_total` | Counter | 丢弃的事件总数 |
-| `nantian_gateway_controlplane_node_status_persist_immediate_total` | Counter | 立即持久化次数 |
-| `nantian_gateway_controlplane_node_status_persist_debounced_total` | Counter | 防抖后持久化次数 |
-| `nantian_gateway_controlplane_node_status_persist_flush_duration_seconds` | Histogram | 持久化写入耗时 |
-
-### Reconciler Runner
-
-| 指标名 | 类型 | 说明 |
-| --- | --- | --- |
-| `nantian_gateway_controlplane_reconciler_runner_runs_total` | Counter | Reconciler 运行次数 |
-| `nantian_gateway_controlplane_reconciler_runner_failures_total` | Counter | Reconciler 失败次数 |
-| `nantian_gateway_controlplane_reconciler_runner_last_run_success` | Gauge | 最近一次运行是否成功 |
-| `nantian_gateway_controlplane_reconciler_runner_run_duration_seconds` | HistogramVec | Reconciler 运行耗时 |
-| `nantian_gateway_controlplane_reconciler_runner_queue_depth` | Gauge | 队列深度 |
-| `nantian_gateway_controlplane_reconciler_runner_trigger_enqueued_total` | Counter | 触发入队次数 |
-| `nantian_gateway_controlplane_reconciler_runner_trigger_deduped_total` | Counter | 触发去重次数 |
-| `nantian_gateway_controlplane_reconciler_runner_trigger_settled_total` | Counter | 结算触发次数 |
-| `nantian_gateway_controlplane_reconciler_runner_settle_pending` | Gauge | 待结算的触发数 |
-| `nantian_gateway_controlplane_reconciler_runner_retries_scheduled_total` | Counter | 重试调度次数 |
-| `nantian_gateway_controlplane_reconciler_runner_retry_pending` | Gauge | 待重试任务数 |
-
-`reconciler_runner_run_duration_seconds` 的 `scope` 标签可选值：`infra`、`status`、`gateway_status`、`route_status`、`policy_status`。
+`snapshot_resource_count` 的 `resource` 标签可选值包括 `Gateway`、`HTTPRoute`、`GRPCRoute`、`TCPRoute`、`Service`、`EndpointSlice`、`Secret`、`AIService`、`TokenPolicy`、`WasmPlugin`。
 
 ### Admin API
 
-| 指标名 | 类型 | 说明 |
-| --- | --- | --- |
-| `nantian_gateway_controlplane_admin_requests_total` | CounterVec | Admin API 请求数，按 method、route、status_class 分类 |
-| `nantian_gateway_controlplane_admin_request_duration_seconds` | HistogramVec | Admin API 请求延迟 |
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_controlplane_admin_requests_total` | Counter | `method`, `route`, `status_class` | 按 HTTP 方法、规范化路由和状态类别划分的 Admin API 请求数 |
+| `nantian_gateway_controlplane_admin_request_duration_seconds` | Histogram | `method`, `route`, `status_class` | Admin API 请求耗时 |
 
-`status_class` 标签根据 HTTP 状态码派生：`2xx`、`3xx`、`4xx`、`5xx`。
+`status_class` 取值为 `2xx`、`3xx`、`4xx`、`5xx`。
+
+### xDS 流
+
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gw_controlplane_snapshot_coalesced_total` | Counter | | 因数据面流处理不及而被新快照替换的待发送快照数 |
+| `nantian_gateway_controlplane_xds_stream_terminations_total` | Counter | `reason` | 按原因划分的 xDS 流终止次数 |
+| `nantian_gateway_controlplane_xds_status_report_rejections_total` | Counter | `reason` | 修改节点状态前被拒绝的数据面状态报告数 |
+| `nantian_gateway_controlplane_xds_snapshot_send_duration_seconds` | Histogram | | 向单个数据面流发送快照的耗时 |
+| `nantian_gateway_controlplane_xds_snapshot_send_timeouts_total` | Counter | | 因发送快照超时而断开的数据面流数 |
+| `nantian_gateway_controlplane_xds_snapshot_ack_timeouts_total` | Counter | | 因未收到 ACK/NACK 而断开的数据面流数 |
+| `nantian_gateway_controlplane_xds_publish_ack_lag_seconds` | Histogram | | 发布快照到收到 ACK 的延迟 |
+| `nantian_gateway_controlplane_xds_publish_nack_lag_seconds` | Histogram | | 发布快照到收到 NACK 的延迟 |
+
+流终止原因（`reason`）：`shutdown`、`client_disconnect`、`stream_error`、`send_timeout`、`ack_timeout`、`superseded`、`invalid_request`、`other`。
+
+状态报告拒绝原因（`reason`）：`shutdown`、`invalid_request`、`unknown_node`、`other`。
+
+### 节点状态持久化
+
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_controlplane_node_status_persist_queue_depth` | Gauge | | 等待进入持久化 Worker 的不同节点状态更新数 |
+| `nantian_gateway_controlplane_node_status_persist_pending_nodes` | Gauge | | 处于防抖窗口中的不同节点状态更新数 |
+| `nantian_gateway_controlplane_node_status_persist_enqueued_total` | Counter | | 接受到有界队列的节点状态更新总数 |
+| `nantian_gateway_controlplane_node_status_persist_dropped_total` | Counter | | 因有界队列已满而丢弃的节点状态更新数 |
+| `nantian_gateway_controlplane_node_status_persist_immediate_total` | Counter | | 立即持久化的节点状态更新数 |
+| `nantian_gateway_controlplane_node_status_persist_debounced_total` | Counter | | 防抖后持久化的节点状态更新数 |
+| `nantian_gateway_controlplane_node_status_persist_flush_duration_seconds` | Histogram | | 刷新防抖节点状态批次的耗时 |
+
+### Reconciler Runner
+
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_controlplane_reconciler_runner_runs_total` | Counter | | Reconciler 运行总次数 |
+| `nantian_gateway_controlplane_reconciler_runner_failures_total` | Counter | | Reconciler 失败运行次数 |
+| `nantian_gateway_controlplane_reconciler_runner_last_run_success` | Gauge | | 最近一次运行是否成功（1=成功，0=失败） |
+| `nantian_gateway_controlplane_reconciler_runner_duration_seconds` | Histogram | `scope` | 按 scope 划分的 Reconciler 运行耗时 |
+| `nantian_gateway_controlplane_reconciler_runner_queue_depth` | Gauge | | 当前触发队列深度 |
+| `nantian_gateway_controlplane_reconciler_runner_triggers_enqueued_total` | Counter | | 入队的触发总数 |
+| `nantian_gateway_controlplane_reconciler_runner_triggers_deduplicated_total` | Counter | | 因队列已满而丢弃的触发数 |
+| `nantian_gateway_controlplane_reconciler_runner_triggers_settled_total` | Counter | | 经过结算窗口的触发数 |
+| `nantian_gateway_controlplane_reconciler_runner_settle_pending` | Gauge | | 是否存在待处理的延迟结算触发（1=是，0=否） |
+| `nantian_gateway_controlplane_reconciler_runner_retries_scheduled_total` | Counter | | 调度的失败重试运行数 |
+| `nantian_gateway_controlplane_reconciler_runner_retry_pending` | Gauge | | 是否存在待处理的失败重试（1=是，0=否） |
+
+`scope` 标签可选值：`infra`、`status`、`gateway_status`、`route_status`、`policy_status`。
 
 ## 数据面指标
 
-数据面指标在 `:19080/metrics` 端点暴露，可通过 `nantian-gw-dataplane-metrics` Service 访问。
+### 就绪状态
 
-### 关键指标
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_dataplane_ready` | Gauge | 每个 Pod 抓取标签（`namespace`、`pod`、`job`） | 数据面实例是否可以提供服务（1=就绪，0=未就绪） |
 
-| 指标名 | 类型 | 说明 |
-| --- | --- | --- |
-| `nantian_gateway_dataplane_ready` | Gauge | 数据面就绪状态（1=就绪，0=未就绪），per-pod gauge |
-| `nantian_gateway_dataplane_runtime_supervisor_http_states` | Gauge | HTTP 运行时状态（1=运行中，0=未运行） |
-| `nantian_gateway_dataplane_traffic_request_events_total` | Counter | 请求事件总数 |
-| `nantian_gateway_dataplane_traffic_response_flags_total` | CounterVec | 响应标志，按 flag 分类 |
-| `nantian_gateway_dataplane_traffic_response_duration_seconds` | Histogram | 请求延迟分布 |
-| `nantian_gateway_dataplane_traffic_response_size_bytes` | Histogram | 响应体大小分布 |
+数据面不暴露副本计数指标。请独立抓取每个数据面 Pod，并使用 PromQL 聚合 `nantian_gw_dataplane_ready`，不要只抓取单个 Service VIP。
 
-:::caution
-`nantian_gateway_dataplane_ready` 是 per-pod gauge，不是副本计数器。如果需要获取就绪副本总数，必须让 Prometheus 独立抓取每个数据面 Pod，然后通过 PromQL 聚合（如 `count` 或 `sum`）。不要使用单个 Service 静态目标，那样只能看到一个 Pod 的视图。
-:::
+### 请求处理
 
-### 流量相关
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_dataplane_traffic_request_events_total` | Counter | | 观测到的下游 HTTP/gRPC 请求事件总数 |
+| `nantian_gateway_dataplane_traffic_status_1xx_total` | Counter | | 1xx 状态请求数（另有 `traffic_status_2xx_total`、`traffic_status_3xx_total`、`traffic_status_4xx_total`、`traffic_status_5xx_total`、`traffic_status_other_total`） |
+| `nantian_gateway_dataplane_traffic_request_latency_ms` | Histogram | `listener`, `protocol`, `route_kind`, `status_class`, `response_flag` | 下游请求延迟（毫秒），使用 `_bucket` 配合 `histogram_quantile()` |
+| `nantian_gateway_dataplane_traffic_response_flags_total` | Counter | `flag` | 按响应标志划分的流量事件数（`none`、`CB`、`DC`、`IB`、`IT`、`MA`、`NR`、`OL`、`RB`、`RH`、`RL`、`UC`、`UF`、`UH`、`UT`） |
+| `nantian_gateway_dataplane_traffic_bytes_received_total` | Counter | | 接收的下游请求体、会话负载和数据报字节数 |
+| `nantian_gateway_dataplane_traffic_bytes_sent_total` | Counter | | 发送的下游响应体、会话负载和数据报字节数 |
 
-| 指标名 | 类型 | 说明 |
-| --- | --- | --- |
-| `nantian_gateway_dataplane_traffic_upstream_connect_duration_seconds` | Histogram | 上游连接建立耗时 |
-| `nantian_gateway_dataplane_traffic_upstream_failures_total` | CounterVec | 上游连接失败次数 |
-| `nantian_gateway_dataplane_traffic_retry_events_total` | CounterVec | 重试事件次数 |
-| `nantian_gateway_dataplane_traffic_pool_reuse_ratio` | Gauge | 连接池复用率 |
+### 上游连接与重试
 
-### 运行时状态
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_dataplane_traffic_upstream_pool_hits_total` | Counter | | 复用已有连接或流的上游获取次数 |
+| `nantian_gateway_dataplane_traffic_upstream_pool_misses_total` | Counter | | 需要新建连接的上游获取次数 |
+| `nantian_gateway_dataplane_traffic_upstream_pool_hit_ratio` | Gauge | | 上游连接池命中率 |
+| `nantian_gateway_dataplane_traffic_upstream_connect_latency_ms` | Histogram | | 上游连接建立耗时（毫秒） |
+| `nantian_gateway_dataplane_traffic_upstream_peer_build_failures_total` | Counter | | 建立连接前的上游 peer 构建失败次数 |
+| `nantian_gateway_dataplane_traffic_upstream_tls_handshake_failures_total` | Counter | | 上游 TLS 握手失败次数 |
+| `nantian_gateway_dataplane_traffic_retry_attempts_total` | Counter | | 请求类流量的重试尝试次数 |
+| `nantian_gateway_dataplane_traffic_retry_rate` | Gauge | | 至少重试一次的请求事件比例 |
+| `nantian_gateway_dataplane_traffic_failover_success_rate` | Gauge | | 重试后未发生 5xx 或代理失败的比例 |
 
-| 指标名 | 类型 | 说明 |
-| --- | --- | --- |
-| `nantian_gateway_dataplane_runtime_listener_reloads_total` | Counter | 监听器重载次数 |
-| `nantian_gateway_dataplane_runtime_circuit_breaker_open` | Gauge | 熔断器打开状态 |
-| `nantian_gateway_dataplane_runtime_overload_rejections_total` | Counter | 过载拒绝次数 |
-| `nantian_gateway_dataplane_runtime_rate_limit_rejections_total` | Counter | 限流拒绝次数 |
-| `nantian_gateway_dataplane_runtime_endpoint_health` | Gauge | 端点健康状态 |
+### 端点健康
 
-## Prometheus 采集配置
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_dataplane_endpoint_runtime_tracked_current` | Gauge | | 处于非默认运行时健康状态的端点数量 |
+| `nantian_gateway_dataplane_endpoint_active_unhealthy_current` | Gauge | | 被主动健康探测标记为不健康的端点数量 |
+| `nantian_gateway_dataplane_endpoint_passive_ejected_current` | Gauge | | 因被动故障摘除而暂时移出的端点数量 |
+| `nantian_gateway_dataplane_endpoint_recovery_latency_ms` | Histogram | | 从摘除或标记不健康到观测到恢复的耗时（毫秒） |
 
-控制面和数据面需要配置独立的抓取 job。项目提供了两种配置方式：
+### 运行时与 xDS 状态
 
-### 原生 Prometheus
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_dataplane_runtime_http_current_failure_count` | Gauge | | 当前跟踪到 HTTP 应用失败的监听器数量 |
+| `nantian_gateway_dataplane_runtime_http_listener_reload_failures_total` | Counter | | HTTP 监听器重载失败次数 |
+| `nantian_gateway_dataplane_xds_snapshots_applied_total` | Counter | | 成功应用的 xDS 快照数 |
+| `nantian_gateway_dataplane_xds_snapshots_nacked_total` | Counter | | 被 NACK 拒绝的 xDS 快照数 |
+| `nantian_gateway_dataplane_xds_connect_failures_total` | Counter | | xDS 连接失败次数 |
+| `nantian_gateway_dataplane_xds_stream_failures_total` | Counter | | xDS 流失败次数 |
+| `nantian_gateway_dataplane_xds_apply_stage_duration_ms` | Histogram | | 快照应用阶段耗时（毫秒） |
+| `nantian_gateway_dataplane_xds_last_apply_timestamp_seconds` | Gauge | | 最近一次应用快照的 Unix 时间戳 |
 
-配置文件位于 `deploy/observability/prometheus/native/`：
+### Admin API
 
-- `prometheus-controlplane-scrape.yaml`：控制面指标抓取配置
-- `prometheus-dataplane-scrape.yaml`：数据面指标抓取配置
-- `prometheus-dataplane-rules.yaml`：数据面 Recording Rules
-
-每个抓取配置文件包含两种服务发现模式的示例：
-
-- `endpoints`：基于 Endpoints 的服务发现
-- `endpointslice`：基于 EndpointSlice 的服务发现
-
-选择一种模式，将对应的 `scrape_configs` 块复制到你的 `prometheus.yml` 中。不要同时使用两种模式，否则会重复抓取同一个 Pod。
-
-### Prometheus Operator
-
-配置文件位于 `deploy/observability/prometheus/operator/`：
-
-- `servicemonitor-controlplane.yaml`：控制面 ServiceMonitor
-- `podmonitor-controlplane.yaml`：控制面 PodMonitor
-- `servicemonitor-dataplane.yaml`：数据面 ServiceMonitor
-- `podmonitor-dataplane.yaml`：数据面 PodMonitor
-- `prometheusrule-dataplane.yaml`：数据面 PrometheusRule
-- `secret-dataplane-admin-token.example.yaml`：数据面 Admin Token Secret 示例
-- `networkpolicy-prometheus-scrape.yaml`：允许 Prometheus 抓取流量的 NetworkPolicy
-
-同样，每个平面只选择 ServiceMonitor 或 PodMonitor 中的一种。
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_gateway_dataplane_admin_requests_total` | Counter | `method`, `route`, `status_class` | 数据面 Admin API 请求数 |
+| `nantian_gateway_dataplane_admin_request_duration_seconds` | Histogram | `method`, `route`, `status_class` | 数据面 Admin API 请求耗时 |
 
 ## Recording Rules
 
-数据面 Recording Rules 预计算了常用的聚合指标，减少 Grafana 查询的计算开销：
+数据面 Recording Rules 位于 `deploy/observability/prometheus/native/prometheus-dataplane-rules.yaml`（Prometheus Operator 版本位于 `deploy/observability/prometheus/operator/prometheusrule-dataplane.yaml`），用于预计算常用聚合：
 
-| 规则名 | 说明 |
-| --- | --- |
-| `nantian_gateway_dataplane_ready_replicas` | 就绪的数据面副本数 |
-| `nantian_gateway_dataplane_targets` | 数据面抓取目标数 |
-| `nantian_gateway_dataplane_not_ready_replicas` | 未就绪的数据面副本数 |
-| `nantian_gateway_dataplane_container_cpu_cores` | 数据面容器 CPU 使用（核） |
-| `nantian_gateway_dataplane_container_cpu_request_cores` | 数据面容器 CPU 请求值 |
-| `nantian_gateway_dataplane_container_cpu_throttle_ratio` | CPU 限流比例 |
-| `nantian_gateway_dataplane_container_memory_working_set_bytes` | 内存工作集大小 |
-| `nantian_gateway_dataplane_container_memory_limit_bytes` | 内存限制 |
-| `nantian_gateway_dataplane_container_memory_request_bytes` | 内存请求值 |
+| 规则 | 说明 |
+|------|-------------|
+| `nantian_gateway_dataplane_ready_replicas` | 就绪数据面实例数 |
+| `nantian_gateway_dataplane_targets` | 数据面实例数 |
+| `nantian_gateway_dataplane_not_ready_replicas` | 未就绪实例数 |
+| `nantian_gateway_dataplane_container_cpu_cores` | 每容器 CPU 使用（依赖 cAdvisor） |
+| `nantian_gateway_dataplane_container_cpu_request_cores` | 每容器 CPU 请求（依赖 kube-state-metrics） |
+| `nantian_gateway_dataplane_container_cpu_throttle_ratio` | CPU 限流比例（依赖 cAdvisor） |
+| `nantian_gateway_dataplane_container_memory_working_set_bytes` | 内存工作集（依赖 cAdvisor） |
+| `nantian_gateway_dataplane_container_memory_limit_bytes` | 内存限制（依赖 kube-state-metrics） |
+| `nantian_gateway_dataplane_container_memory_request_bytes` | 内存请求（依赖 kube-state-metrics） |
 
-这些 Recording Rules 依赖 cAdvisor 的 `container_*` 指标和 kube-state-metrics 的 `kube_pod_container_resource_*` 指标，确保这些数据源已正确配置。
-
-:::note
-指标名称前缀 `nantian_gateway` 在控制面指标中对应 `controlplane` 子标签，在数据面指标中对应 `dataplane` 子标签。Grafana 仪表盘通过标签区分两个平面的指标。
-:::
+容器资源类 Recording Rules 依赖 cAdvisor 和 kube-state-metrics。
 
 ## 下一步
 
