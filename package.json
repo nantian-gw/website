@@ -14,6 +14,7 @@
     "build:llms": "node scripts/generate-llms-txt.mjs",
     "build:markdown": "node scripts/generate-markdown-content.mjs",
     "preview": "node --disable-warning=DEP0205 ./node_modules/astro/bin/astro.mjs preview",
+    "snapshot:metrics": "node ./scripts/update-metric-names-snapshot.mjs",
     "check": "node --disable-warning=DEP0205 ./node_modules/astro/bin/astro.mjs check",
     "lint": "npm run lint:js && npm run lint:md && npm run check",
     "lint:js": "eslint .",

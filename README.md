@@ -37,6 +37,18 @@ Mermaid diagrams render client-side in the browser (via the `pre-mermaid` rehype
 strategy), so no headless browser is needed at build time. CI runs `npm run build:ci`
 for the production build.
 
+### Metric name snapshot
+
+`test/metric-names.test.mjs` checks every documented `nantian_*` metric name against
+`test/metric-names.snapshot.json`. After metrics change in gateway or dataplane, refresh
+the snapshot from sibling checkouts:
+
+```bash
+npm run snapshot:metrics
+# or point at explicit checkouts
+GATEWAY_DIR=/path/to/gateway DATAPLANE_DIR=/path/to/dataplane npm run snapshot:metrics
+```
+
 ## Translation
 
 Documentation is available in:

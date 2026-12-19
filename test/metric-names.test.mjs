@@ -60,12 +60,12 @@ test('metric names snapshot is non-empty and unique', () => {
 test('documented nantian_* metric names exist in gateway/dataplane sources or allowlists', () => {
   const violations = [];
   for (const file of listMdxFiles(docsRoot)) {
-    const content = readFileSync(file, 'utf8');
-    const lines = content.split('\n');
-    for (const name of findUnknownMetricNames(content)) {
-      const line = lines.findIndex((text) => text.includes(name)) + 1;
-      violations.push(`${relative(docsRoot, file)}:${line}: ${name}`);
-    }
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((text, index) => {
+      for (const name of findUnknownMetricNames(text)) {
+        violations.push(`${relative(docsRoot, file)}:${index + 1}: ${name}`);
+      }
+    });
   }
   assert.deepEqual(violations, [], `unknown metric names documented:\n${violations.join('\n')}`);
 });
