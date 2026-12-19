@@ -4,6 +4,8 @@
     "dataplane/crates"
   ],
   "emitted": [
+    "nantian_controlplane_translator_duration_seconds",
+    "nantian_controlplane_translator_errors_total",
     "nantian_gateway_build_info",
     "nantian_gateway_controlplane_admin_request_duration_seconds",
     "nantian_gateway_controlplane_admin_requests_total",
@@ -333,6 +335,8 @@
     "nantian_gw_controlplane_status_update_retries_total",
     "nantian_gw_controlplane_status_updates_skipped_total",
     "nantian_gw_controlplane_status_updates_written_total",
+    "nantian_gw_controlplane_translator_duration_seconds",
+    "nantian_gw_controlplane_translator_errors_total",
     "nantian_gw_controlplane_xds_active_streams",
     "nantian_gw_controlplane_xds_publish_ack_lag_seconds",
     "nantian_gw_controlplane_xds_publish_nack_lag_seconds",

@@ -4,7 +4,7 @@ title: 指标参考
 
 本页列出 Nantian Gateway 暴露的 Prometheus 指标。控制面指标默认在 `:18082` 提供，数据面指标通过数据面 Admin API 提供。
 
-控制面指标使用 `nantian_gateway_*` 前缀，同时也暴露规范的 `nantian_gw_controlplane_*` 别名：`nantian_gateway_snapshot_*` 映射为 `nantian_gw_controlplane_snapshot_*`，`nantian_gateway_controlplane_*` 映射为 `nantian_gw_controlplane_*`，`nantian_gateway_build_info` 映射为 `nantian_gw_controlplane_build_info`。数据面指标使用 `nantian_gateway_dataplane_*` 前缀，Admin 端点会为每个数据面指标族同时输出规范的 `nantian_gw_dataplane_*` 别名。`nantian_gw_controlplane_snapshot_coalesced_total` 仅以规范名称暴露。
+大部分控制面指标使用 `nantian_gateway_*` 前缀，Translator 指标使用 `nantian_controlplane_*` 前缀。控制面同时也暴露规范的 `nantian_gw_controlplane_*` 别名：`nantian_gateway_snapshot_*` 映射为 `nantian_gw_controlplane_snapshot_*`，`nantian_gateway_controlplane_*` 映射为 `nantian_gw_controlplane_*`，`nantian_controlplane_*` 映射为 `nantian_gw_controlplane_*`，`nantian_gateway_build_info` 映射为 `nantian_gw_controlplane_build_info`。数据面指标使用 `nantian_gateway_dataplane_*` 前缀，Admin 端点会为每个数据面指标族同时输出规范的 `nantian_gw_dataplane_*` 别名。`nantian_gw_controlplane_snapshot_coalesced_total` 仅以规范名称暴露。
 
 下表列出控制面旧前缀名称；数据面表中列出的每个指标族也同时以 `nantian_gw_dataplane_<后缀>` 暴露。
 
@@ -23,6 +23,15 @@ title: 指标参考
 | `nantian_gateway_snapshot_listener_attached_routes` | Histogram | | 每个监听器附加的路由扇出数量 |
 
 `snapshot_resource_count` 的 `resource` 标签可选值包括 `Gateway`、`HTTPRoute`、`GRPCRoute`、`TCPRoute`、`Service`、`EndpointSlice`、`Secret`、`AIService`、`TokenPolicy`、`WasmPlugin`。
+
+### Translator
+
+控制面资源翻译相关指标。每个指标族同时以规范的 `nantian_gw_controlplane_translator_<后缀>` 别名暴露。
+
+| 指标 | 类型 | 标签 | 说明 |
+|--------|------|--------|-------------|
+| `nantian_controlplane_translator_errors_total` | Counter | `resource` | 按资源类型划分的翻译错误总数 |
+| `nantian_controlplane_translator_duration_seconds` | Histogram | `resource` | 按资源类型划分的翻译耗时 |
 
 ### Admin API
 
@@ -144,7 +153,50 @@ title: 指标参考
 | `nantian_gateway_dataplane_admin_requests_total` | Counter | `method`, `route`, `status_class` | 数据面 Admin API 请求数 |
 | `nantian_gateway_dataplane_admin_request_duration_seconds` | Histogram | `method`, `route`, `status_class` | 数据面 Admin API 请求耗时 |
 
-## Recording Rules
+## Prometheus 采集配置
+
+### 控制面抓取配置
+
+控制面指标端点位于 `:18082/metrics`。将以下配置添加到 Prometheus 抓取配置：
+
+```yaml
+scrape_configs:
+  - job_name: nantian-controlplane
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - nantian-gw
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        regex: nantian-gw-controlplane
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_container_port_number]
+        regex: "18082"
+        action: keep
+```
+
+### 数据面抓取配置
+
+数据面指标通过其 Admin API 提供。如果使用数据面聚合，控制面可以代理指标请求；否则请直接抓取每个数据面 Pod：
+
+```yaml
+scrape_configs:
+  - job_name: nantian-dataplane
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names:
+            - nantian-gw
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        regex: nantian-gw-dataplane
+        action: keep
+```
+
+Prometheus Operator 的 ServiceMonitor 和 PodMonitor 位于 `deploy/observability/prometheus/operator/`。
+
+## 记录规则（Recording Rules）
 
 数据面 Recording Rules 位于 `deploy/observability/prometheus/native/prometheus-dataplane-rules.yaml`（Prometheus Operator 版本位于 `deploy/observability/prometheus/operator/prometheusrule-dataplane.yaml`），用于预计算常用聚合：
 

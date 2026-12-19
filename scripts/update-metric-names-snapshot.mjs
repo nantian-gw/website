@@ -9,11 +9,12 @@ const SNAPSHOT_PATH = join(REPO_ROOT, "test", "metric-names.snapshot.json");
 const GATEWAY_DIR = process.env.GATEWAY_DIR ?? join(REPO_ROOT, "..", "gateway");
 const DATAPLANE_DIR = process.env.DATAPLANE_DIR ?? join(REPO_ROOT, "..", "dataplane");
 
-const METRIC_TOKEN = /nantian_(?:gateway|gw)_[a-z0-9_]+/g;
+const METRIC_TOKEN = /nantian_(?:gateway|gw|controlplane)_[a-z0-9_]+/g;
 const HISTOGRAM_SUFFIXES = ["_bucket", "_sum", "_count"];
 const BARE_PREFIXES = new Set([
   "nantian_gateway",
   "nantian_gw",
+  "nantian_controlplane",
   "nantian_gateway_controlplane",
   "nantian_gateway_dataplane",
   "nantian_gateway_snapshot",
@@ -61,6 +62,8 @@ function addAliases(names) {
       aliases.add(`nantian_gw_controlplane_snapshot_${name.slice("nantian_gateway_snapshot_".length)}`);
     } else if (name === "nantian_gateway_build_info") {
       aliases.add("nantian_gw_controlplane_build_info");
+    } else if (name.startsWith("nantian_controlplane_")) {
+      aliases.add(`nantian_gw_controlplane_${name.slice("nantian_controlplane_".length)}`);
     } else if (name.startsWith("nantian_gateway_dataplane_")) {
       aliases.add(`nantian_gw_dataplane_${name.slice("nantian_gateway_dataplane_".length)}`);
     }

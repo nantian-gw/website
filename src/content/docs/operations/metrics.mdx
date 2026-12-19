@@ -5,7 +5,7 @@ description: "Complete Prometheus metrics reference for Nantian Gateway: control
 
 This page catalogs every Prometheus metric emitted by Nantian Gateway. Both the control plane and data plane expose metrics endpoints. The control plane metrics are served on `:18082` by default. Data plane metrics are served through the data plane's admin API.
 
-All control plane metrics use the `nantian_gateway_*` prefix. The control plane also exposes canonical `nantian_gw_controlplane_*` aliases: `nantian_gateway_snapshot_*` maps to `nantian_gw_controlplane_snapshot_*`, `nantian_gateway_controlplane_*` maps to `nantian_gw_controlplane_*`, and `nantian_gateway_build_info` maps to `nantian_gw_controlplane_build_info`. Data plane metrics use the `nantian_gateway_dataplane_*` prefix, and the admin endpoint emits a canonical `nantian_gw_dataplane_*` alias for every data plane family. `nantian_gw_controlplane_snapshot_coalesced_total` is exposed only under its canonical name.
+Most control plane metrics use the `nantian_gateway_*` prefix; translator metrics use `nantian_controlplane_*`. The control plane also exposes canonical `nantian_gw_controlplane_*` aliases: `nantian_gateway_snapshot_*` maps to `nantian_gw_controlplane_snapshot_*`, `nantian_gateway_controlplane_*` maps to `nantian_gw_controlplane_*`, `nantian_controlplane_*` maps to `nantian_gw_controlplane_*`, and `nantian_gateway_build_info` maps to `nantian_gw_controlplane_build_info`. Data plane metrics use the `nantian_gateway_dataplane_*` prefix, and the admin endpoint emits a canonical `nantian_gw_dataplane_*` alias for every data plane family. `nantian_gw_controlplane_snapshot_coalesced_total` is exposed only under its canonical name.
 
 Tables below list the legacy names; each listed data plane family is also emitted as `nantian_gw_dataplane_<suffix>`.
 
@@ -26,6 +26,15 @@ Metrics tracking the translator's snapshot build process.
 | `nantian_gateway_snapshot_listener_attached_routes` | Histogram | | Attached route fanout per listener across successfully built snapshots |
 
 The `resource` label on `snapshot_resource_count` can have values like `Gateway`, `HTTPRoute`, `GRPCRoute`, `TCPRoute`, `Service`, `EndpointSlice`, `Secret`, `AIService`, `TokenPolicy`, and `WasmPlugin`.
+
+### Translator
+
+Metrics for resource translation in the control plane. Each family is also exposed as a canonical `nantian_gw_controlplane_translator_<suffix>` alias.
+
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `nantian_controlplane_translator_errors_total` | Counter | `resource` | Total translation errors by resource type |
+| `nantian_controlplane_translator_duration_seconds` | Histogram | `resource` | Translation duration by resource type |
 
 ### Admin API
 

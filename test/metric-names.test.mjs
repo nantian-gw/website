@@ -77,6 +77,8 @@ test('findUnknownMetricNames flags nonexistent names and accepts aliases, histog
     nantian_gateway_dataplane_container_cpu_throttle_ratio
     nantian_gateway_dataplane_runtime_supervisor_http_states
     nantian_gw_dataplane_traffic_status_9xx_total
+    nantian_controlplane_translator_errors_total
+    nantian_gw_controlplane_translator_duration_seconds
   `;
   assert.deepEqual(findUnknownMetricNames(sample), [
     'nantian_gateway_dataplane_runtime_supervisor_http_states',

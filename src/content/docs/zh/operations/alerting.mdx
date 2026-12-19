@@ -16,7 +16,7 @@ Nantian Gateway 的告警规则覆盖控制面和数据面的关键健康指标�
 
 ```yaml
 - alert: NantianDataplaneDown
-  expr: count(nantian_gw_dataplane_ready == 0) > 0
+  expr: count by (namespace) (nantian_gw_dataplane_ready == 0) > 0
   for: 5m
   labels:
     severity: critical
@@ -25,13 +25,13 @@ Nantian Gateway 的告警规则覆盖控制面和数据面的关键健康指标�
     description: "命名空间 {{ $labels.namespace }} 中有 {{ $value }} 个数据面 Pod 未就绪，持续超过 5 分钟。"
 ```
 
-当 `count(nantian_gw_dataplane_ready == 0)` 大于 0（即存在未就绪的数据面 Pod）且持续 5 分钟时触发。请独立抓取每个数据面 Pod，以获得完整的就绪状态视图。
+当 `count by (namespace) (nantian_gw_dataplane_ready == 0)` 大于 0（即存在未就绪的数据面 Pod）且持续 5 分钟时触发。请独立抓取每个数据面 Pod，以获得完整的就绪状态视图。
 
 #### 数据面副本不足
 
 ```yaml
 - alert: NantianDataplaneInsufficientReplicas
-  expr: count(nantian_gw_dataplane_ready) < 2
+  expr: (count(nantian_gw_dataplane_ready) < 2) or absent(nantian_gw_dataplane_ready)
   for: 5m
   labels:
     severity: warning
