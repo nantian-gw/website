@@ -1,0 +1,292 @@
+{
+  "source": "gateway/docs/contracts/admin-api-surface.json",
+  "schemaVersion": 1,
+  "surface": "controlplane-admin",
+  "defaultAuth": "bearer-when-configured",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/livez",
+      "auth": "none",
+      "contentType": "text/plain"
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "auth": "none",
+      "contentType": "text/plain"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/auth/verify",
+      "auth": "bearer-always",
+      "contentType": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/summary",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/dashboard/capabilities",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/snapshot-sync",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/snapshot",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/snapshot/health",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/listeners",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/listeners/{name}",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/routes",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/routes/{kind}/{namespace}/{name}",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/backends",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/backends/{namespace}/{name}",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/nodes",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/nodes/{nodeId}",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/infrastructure",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/service-catalog",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/namespaces",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/resource-kinds",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/resources",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/resources",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "write:resources"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/resources/{kind}/{namespace}/{name}",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/resources/{kind}/{namespace}/{name}",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "write:resources"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/resources/{kind}/{namespace}/{name}",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "write:resources"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/topology",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/dataplanes",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/dataplanes/{nodeId}/summary",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/gateways",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/chatbot/config",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/chatbot/config",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "write:chatbot"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chatbot/chat",
+      "auth": "bearer-when-configured",
+      "contentType": "text/event-stream",
+      "permission": "write:chatbot"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/metrics/config",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/metrics/config",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "write:metrics"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/metrics/query",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "write:metrics"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/metrics/query_range",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "write:metrics"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ai/overview",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ai/services",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ai/token-usage",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ai/traces",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ai/cost",
+      "auth": "bearer-when-configured",
+      "contentType": "application/json",
+      "permission": "read:*"
+    }
+  ]
+}

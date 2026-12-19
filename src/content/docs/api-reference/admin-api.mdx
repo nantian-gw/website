@@ -10,7 +10,15 @@ The Nantian Gateway control plane exposes an HTTP REST Admin API for runtime dia
 | Auth Level | Behavior |
 |------------|----------|
 | `none` | No authentication required. Used by health probes and Kubernetes liveness/readiness checks. |
-| `bearer-when-configured` | If an admin API token is set in the control plane configuration, the request must include an `Authorization: Bearer <token>` header. If no token is configured, the endpoint is open. |
+| `bearer-when-configured` | If an admin API token is set in the control plane configuration, the request must include an `Authorization: Bearer <token>` header. In `static` mode with no token configured, unauthenticated `GET`/`HEAD` requests are allowed and mutations return `401`. |
+| `bearer-always` | Always requires a valid bearer token, even when no auth is configured. Used by `GET /v1/auth/verify`. |
+
+Authentication modes (`adminAuth.authMode`):
+
+- `static` (default): validates full and read-only bearer tokens (`adminAuth.bearerToken`/`bearerTokenFile` and `readOnlyBearerToken`/`readOnlyBearerTokenFile`). Read-only tokens are accepted only for `GET`/`HEAD`. With no token configured, the server allows probes and other `GET`/`HEAD` requests as `anonymous` and rejects writes with `401 Unauthorized`.
+- `kubernetes`: validates tokens with the Kubernetes `TokenReview` API. Reads require authentication; writes additionally require the caller to match `adminAuth.allowedUsers` or `adminAuth.allowedGroups` (fails closed with `403` when both are empty).
+
+When `adminAuth.rbac.roles` is configured, routes are authorized by permission (`read:*`, `write:resources`, `write:chatbot`, `write:metrics`, or `admin:*`). Denied requests return `403 Forbidden`. See [Architecture: Admin API](/architecture/admin-api) for details.
 
 ## Endpoint Reference
 
@@ -25,10 +33,12 @@ The Nantian Gateway control plane exposes an HTTP REST Admin API for runtime dia
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
+| `GET` | `/v1/auth/verify` | `bearer-always` | Verify the presented bearer token and return the caller identity |
 | `GET` | `/v1/summary` | `bearer-when-configured` | Cluster configuration overview: listener, route, backend, and node counts |
 | `GET` | `/v1/dashboard/capabilities` | `bearer-when-configured` | Feature flags exposed to the dashboard UI |
 | `GET` | `/v1/snapshot-sync` | `bearer-when-configured` | Snapshot synchronization status across all data plane nodes |
 | `GET` | `/v1/snapshot` | `bearer-when-configured` | Full IR snapshot content currently pushed to data planes |
+| `GET` | `/v1/snapshot/health` | `bearer-when-configured` | Health status of the current snapshot |
 | `GET` | `/v1/listeners` | `bearer-when-configured` | List all listeners |
 | `GET` | `/v1/listeners/{name}` | `bearer-when-configured` | Detail for a specific listener |
 | `GET` | `/v1/routes` | `bearer-when-configured` | List all routes (HTTP, gRPC, TCP, UDP, TLS) |
@@ -42,6 +52,7 @@ The Nantian Gateway control plane exposes an HTTP REST Admin API for runtime dia
 | `GET` | `/v1/namespaces` | `bearer-when-configured` | List known namespaces |
 | `GET` | `/v1/resource-kinds` | `bearer-when-configured` | List available resource types |
 | `GET` | `/v1/topology` | `bearer-when-configured` | Topology view of gateways, routes, and backends |
+| `GET` | `/v1/gateways` | `bearer-when-configured` | Lists gateways |
 | `GET` | `/v1/dataplanes` | `bearer-when-configured` | List data plane instances |
 | `GET` | `/v1/dataplanes/{nodeId}/summary` | `bearer-when-configured` | Summary for a specific data plane instance |
 
@@ -61,7 +72,7 @@ The Nantian Gateway control plane exposes an HTTP REST Admin API for runtime dia
 |--------|------|------|-------------|
 | `GET` | `/v1/chatbot/config` | `bearer-when-configured` | Get chatbot configuration |
 | `PUT` | `/v1/chatbot/config` | `bearer-when-configured` | Update chatbot configuration |
-| `POST` | `/v1/chatbot/chat` | `bearer-when-configured` | Send a chat message. Response is `text/event-stream` (SSE). |
+| `POST` | `/v1/chatbot/chat` | `bearer-when-configured` | Send a chat message. Response is `text/event-stream` (SSE); see the [Chatbot stream contract](/architecture/admin-api#chatbot-stream-contract). |
 
 ### Metrics Proxy
 

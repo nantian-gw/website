@@ -9,7 +9,15 @@ Nantian Gateway 控制面暴露一个 HTTP REST Admin API，用于运行时诊�
 | 认证级别 | 行为 |
 |----------|------|
 | `none` | 无需认证。供健康探针和 Kubernetes 存活/就绪检查使用。 |
-| `bearer-when-configured` | 如果在控制面配置中设置了 Admin API Token，请求必须包含 `Authorization: Bearer <token>` 头。如果未配置 Token，该端点即为开放状态。 |
+| `bearer-when-configured` | 如果在控制面配置中设置了 Admin API Token，请求必须包含 `Authorization: Bearer <token>` 头。在 `static` 模式下未配置 Token 时，未认证的 `GET`/`HEAD` 请求被允许，写操作返回 `401`。 |
+| `bearer-always` | 始终要求有效的 Bearer Token，即使未配置认证。用于 `GET /v1/auth/verify`。 |
+
+认证模式（`adminAuth.authMode`）：
+
+- `static`（默认）：校验完整 token 和只读 token（`adminAuth.bearerToken`/`bearerTokenFile` 与 `readOnlyBearerToken`/`readOnlyBearerTokenFile`）。只读 token 仅可用于 `GET`/`HEAD`。未配置任何 token 时，服务器允许探针和其他 `GET`/`HEAD` 请求以 `anonymous` 身份访问，并拒绝写操作返回 `401 Unauthorized`。
+- `kubernetes`：通过 Kubernetes `TokenReview` API 校验 token。读请求需要认证；写请求还要求调用方匹配 `adminAuth.allowedUsers` 或 `adminAuth.allowedGroups`（两者均为空时默认拒绝并返回 `403`）。
+
+配置 `adminAuth.rbac.roles` 后，路由按权限授权（`read:*`、`write:resources`、`write:chatbot`、`write:metrics` 或 `admin:*`）。被拒绝的请求返回 `403 Forbidden`。详情参见 [架构：Admin API](/zh/architecture/admin-api)。
 
 ## 端点参考
 
@@ -24,10 +32,12 @@ Nantian Gateway 控制面暴露一个 HTTP REST Admin API，用于运行时诊�
 
 | Method | Path | Auth | 描述 |
 |--------|------|------|------|
+| `GET` | `/v1/auth/verify` | `bearer-always` | 校验请求携带的 Bearer Token 并返回调用方身份 |
 | `GET` | `/v1/summary` | `bearer-when-configured` | 集群配置概览：Listener、Route、Backend 和 Node 数量统计 |
 | `GET` | `/v1/dashboard/capabilities` | `bearer-when-configured` | 向 Dashboard UI 暴露的功能特性开关 |
 | `GET` | `/v1/snapshot-sync` | `bearer-when-configured` | 所有数据面节点的快照同步状态 |
 | `GET` | `/v1/snapshot` | `bearer-when-configured` | 当前推送至各数据面的完整 IR 快照内容 |
+| `GET` | `/v1/snapshot/health` | `bearer-when-configured` | 当前快照的健康状态 |
 | `GET` | `/v1/listeners` | `bearer-when-configured` | 列举所有 Listener |
 | `GET` | `/v1/listeners/{name}` | `bearer-when-configured` | 查看指定 Listener 详情 |
 | `GET` | `/v1/routes` | `bearer-when-configured` | 列举所有 Route（HTTP、gRPC、TCP、UDP、TLS） |
@@ -41,6 +51,7 @@ Nantian Gateway 控制面暴露一个 HTTP REST Admin API，用于运行时诊�
 | `GET` | `/v1/namespaces` | `bearer-when-configured` | 列举已知命名空间 |
 | `GET` | `/v1/resource-kinds` | `bearer-when-configured` | 列举可用的资源类型 |
 | `GET` | `/v1/topology` | `bearer-when-configured` | Gateway、Route 和 Backend 的拓扑视图 |
+| `GET` | `/v1/gateways` | `bearer-when-configured` | 网关列表 |
 | `GET` | `/v1/dataplanes` | `bearer-when-configured` | 列举数据面实例 |
 | `GET` | `/v1/dataplanes/{nodeId}/summary` | `bearer-when-configured` | 查看指定数据面实例的摘要信息 |
 
@@ -60,7 +71,7 @@ Nantian Gateway 控制面暴露一个 HTTP REST Admin API，用于运行时诊�
 |--------|------|------|------|
 | `GET` | `/v1/chatbot/config` | `bearer-when-configured` | 获取 Chatbot 配置 |
 | `PUT` | `/v1/chatbot/config` | `bearer-when-configured` | 更新 Chatbot 配置 |
-| `POST` | `/v1/chatbot/chat` | `bearer-when-configured` | 发送聊天消息。响应格式为 `text/event-stream`（SSE）。 |
+| `POST` | `/v1/chatbot/chat` | `bearer-when-configured` | 发送聊天消息。响应格式为 `text/event-stream`（SSE）；参见 [Chatbot 流式响应契约](/zh/architecture/admin-api#chatbot-流式响应契约)。 |
 
 ### 指标代理
 
