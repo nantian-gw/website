@@ -13,27 +13,25 @@ Helm Chart 中仪表盘默认启用。以下配置项控制其部署：
 ```yaml
 dashboard:
   enabled: true
-  replicas: 1
+  replicas: 2
   authSecret: ""
   authExistingSecret: ""
   serviceAccount:
+    create: true
     name: ""
-    annotations: {}
+    automountServiceAccountToken: false
   image:
-    repository: nantian/dashboard
-    tag: ""
+    repository: nantian-gw/dashboard
+    tag: v2026.08.0-alpha.1
     pullPolicy: IfNotPresent
   resources: {}
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  podAnnotations: {}
-  networkPolicy:
-    enabled: false
   ingress:
     enabled: false
     className: ""
-    hosts: []
+    host: ""
     tls: []
 ```
 
@@ -42,7 +40,7 @@ dashboard:
 | 配置项 | 默认值 | 说明 |
 |-------|---------|-------------|
 | `dashboard.enabled` | `true` | 开关仪表盘的 Deployment 和 Service。 |
-| `dashboard.replicas` | `1` | 仪表盘 Pod 副本数。由于仪表盘是无状态的，且它查询的 Admin API 运行在控制面上，多副本通常没什么用。 |
+| `dashboard.replicas` | `2` | 仪表盘 Pod 副本数。仪表盘是无状态的，可增加副本数以实现高可用。 |
 | `dashboard.serviceAccount.name` | `""` | 自定义 ServiceAccount 名称。为空时，Chart 根据 release 名称自动生成。 |
 
 ## 访问仪表盘
@@ -59,22 +57,21 @@ kubectl port-forward -n nantian-gw svc/nantian-gw-dashboard 3000:3000
 
 **通过 Ingress 集群内访问：**
 
-要通过 Ingress 暴露仪表盘，设置 `dashboard.ingress.enabled: true` 并配置 `hosts` 和 `tls`：
+要通过 Ingress 暴露仪表盘，设置 `dashboard.ingress.enabled: true` 并配置 `host` 和 `tls`：
 
 ```yaml
 dashboard:
   ingress:
     enabled: true
     className: nginx
-    hosts:
-      - dashboard.nantian.example.com
+    host: dashboard.nantian.example.com
     tls:
       - hosts:
           - dashboard.nantian.example.com
         secretName: dashboard-tls
 ```
 
-仪表盘自身不提供 HTTPS：在 Ingress 层终止 TLS。
+`dashboard.ingress.host` 是单个主机名字符串；`dashboard.ingress.tls` 是列表。仪表盘自身不提供 HTTPS：在 Ingress 层终止 TLS。
 
 ## 认证
 
@@ -145,7 +142,7 @@ echo
 
 ## NetworkPolicy
 
-当 `dashboard.networkPolicy.enabled` 为 `true` 时，Chart 会创建一个 Kubernetes NetworkPolicy，允许仪表盘 Pod 访问控制面的 Admin API。如果你的集群有额外的网络限制，可以在此基础上自定义。
+当 `networkPolicies.enabled` 为 `true`（默认值）时，Chart 会为其组件创建 Kubernetes NetworkPolicy，其中包括允许仪表盘 Pod 访问控制面 Admin API 的策略。设置 `networkPolicies.enabled: false` 可禁用这些策略，设置 `networkPolicies.egress.enabled: true` 可同时限制仪表盘的出站流量。如果你的集群有额外的网络限制，可以在此基础上自定义。
 
 ## 使用仪表盘
 
